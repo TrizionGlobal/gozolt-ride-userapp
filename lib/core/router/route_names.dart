@@ -87,6 +87,38 @@ abstract final class RouteNames {
   static const String airportTransferCompleted = 'airport-transfer-completed';
   static const String airportTransferHistoryDetails = 'airport-transfer-history-details';
 
+  // Food & Groceries
+  static const String foodGroceryHome = 'food-grocery-home';
+  static const String foodGroceryRestaurants = 'food-grocery-restaurants';
+  static const String foodGroceryRestaurantDetails =
+      'food-grocery-restaurant-details';
+  static const String foodGroceryFoodItemDetails =
+      'food-grocery-food-item-details';
+  static const String foodGroceryStores = 'food-grocery-stores';
+  static const String foodGroceryCatalogue = 'food-grocery-catalogue';
+  static const String foodGroceryProductDetails =
+      'food-grocery-product-details';
+  static const String foodGroceryCart = 'food-grocery-cart';
+  static const String foodGroceryDeliveryAddress =
+      'food-grocery-delivery-address';
+  static const String foodGroceryReviewOrder = 'food-grocery-review-order';
+  static const String foodGroceryPaymentMethod = 'food-grocery-payment-method';
+  static const String foodGroceryOrderProcessing =
+      'food-grocery-order-processing';
+  static const String foodGroceryAwaitingSupplier =
+      'food-grocery-awaiting-supplier';
+  static const String foodGroceryLiveTracking = 'food-grocery-live-tracking';
+  static const String foodGrocerySubstitution = 'food-grocery-substitution';
+  static const String foodGroceryDeliveryArrival =
+      'food-grocery-delivery-arrival';
+  static const String foodGroceryOrderCompleted =
+      'food-grocery-order-completed';
+  static const String foodGroceryRatingReview = 'food-grocery-rating-review';
+  static const String foodGroceryDeliveryChat = 'food-grocery-delivery-chat';
+  static const String foodGroceryHistoryDetails = 'food-grocery-history-details';
+  static const String foodGroceryCancellationSuccess =
+      'food-grocery-cancellation-success';
+
   // Quick Services
   static const String quickServicesLocation = 'quick-services-location';
   static const String quickServicesList = 'quick-services-list';
@@ -160,7 +192,6 @@ abstract final class RouteNames {
       'quick-services-events-electric-review';
   static const String quickServicesEventsElectricConfirmation =
       'quick-services-events-electric-confirmation';
-
 
   static const String quickServicesHirePerson = 'quick-services-hire-person';
   static const String quickServicesHirePersonReview =
