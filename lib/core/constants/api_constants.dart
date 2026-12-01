@@ -148,6 +148,7 @@ abstract final class ApiConstants {
   static String foodGroceryOrderDetails(String id) => '/food-grocery/orders/$id';
   static String foodGroceryOrderSubstitutions(String id) => '/food-grocery/orders/$id/substitutions';
   static String foodGroceryConfirmReceived(String id) => '/food-grocery/orders/$id/confirm-received';
+  static String foodGroceryCancelOrder(String id) => '/food-grocery/orders/$id/cancel';
   static String foodGroceryRateOrder(String id) => '/food-grocery/orders/$id/rate';
   static String foodGroceryOrderMessages(String id) => '/food-grocery/orders/$id/messages';
   static String foodGrocerySupplierAccept(String id) => '/food-grocery/supplier/orders/$id/accept';
