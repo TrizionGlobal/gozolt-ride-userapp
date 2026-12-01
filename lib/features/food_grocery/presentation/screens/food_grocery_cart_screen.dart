@@ -815,13 +815,13 @@ class _PriceSummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'PRICE SUMMARY',
-            style: AppTextStyles.labelSmall.copyWith(
+            'Price Summary',
+            style: AppTextStyles.titleSmall.copyWith(
               color: isDark
-                  ? AppColors.textSecondary
-                  : AppColors.textSecondaryLight,
+                  ? AppColors.textPrimary
+                  : AppColors.textPrimaryLight,
+              fontSize: 15,
               fontWeight: FontWeight.w700,
-              letterSpacing: 0.7,
             ),
           ),
           const SizedBox(height: 13),

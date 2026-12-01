@@ -268,6 +268,7 @@ class FoodGroceryOrderNotifier extends StateNotifier<FoodGroceryOrderState> {
       case 'ARRIVING_SOON':
         return FoodGroceryTrackingStage.arrivingSoon;
       case 'ARRIVED_AT_CUSTOMER':
+      case 'COMPLETED':
         return FoodGroceryTrackingStage.arrivedAtCustomer;
       default:
         return FoodGroceryTrackingStage.awaitingSupplier;
@@ -460,10 +461,7 @@ class FoodGroceryOrderNotifier extends StateNotifier<FoodGroceryOrderState> {
         final paymentStatus = latest['paymentStatus']?.toString().toUpperCase();
         final orderStatus = latest['status']?.toString().toUpperCase();
 
-        if (paymentStatus == 'COMPLETED' ||
-            paymentStatus == 'PAID' ||
-            orderStatus == 'SUPPLIER_ACCEPTED' ||
-            orderStatus == 'PREPARING') {
+        if (paymentStatus == 'COMPLETED' || paymentStatus == 'PAID') {
           timer.cancel();
           if (!mounted) return;
 
@@ -513,6 +511,18 @@ class FoodGroceryOrderNotifier extends StateNotifier<FoodGroceryOrderState> {
       final latest = await ds.getOrderDetails(orderId);
       if (!mounted) return;
 
+      final paymentMethod = latest['paymentMethod']?.toString().toUpperCase();
+      final paymentStatus = latest['paymentStatus']?.toString().toUpperCase();
+      if (paymentMethod != 'CASH' &&
+          paymentStatus != 'COMPLETED' &&
+          paymentStatus != 'PAID') {
+        handlePaymentFailed(
+          orderId,
+          'Payment was not completed. Please retry payment to place your order.',
+        );
+        return;
+      }
+
       final formattedBookingId = latest['formattedBookingId']?.toString() ??
           latest['orderReference']?.toString() ??
           orderId;
@@ -527,6 +537,7 @@ class FoodGroceryOrderNotifier extends StateNotifier<FoodGroceryOrderState> {
         businessType: state.businessType,
         paymentMethodType: PaymentMethodType.card,
         total: state.total,
+        trackingStage: _backendStatusToStage(latest['status']?.toString()),
         isLoading: false,
       );
 
@@ -574,9 +585,24 @@ class FoodGroceryOrderNotifier extends StateNotifier<FoodGroceryOrderState> {
         orderStatus = FoodGroceryOrderStatus.placed;
       }
 
+      final nextOrderData = Map<String, dynamic>.from(state.orderData ?? {});
+      if (event['order'] is Map) {
+        nextOrderData.addAll(Map<String, dynamic>.from(event['order'] as Map));
+      }
+      if (backendStatus != null) {
+        nextOrderData['status'] = backendStatus;
+      }
+      if (event['driver'] != null) {
+        nextOrderData['driver'] = event['driver'];
+      }
+      if (event['paymentStatus'] != null) {
+        nextOrderData['paymentStatus'] = event['paymentStatus'];
+      }
+
       state = state.copyWith(
         status: orderStatus,
         trackingStage: stage,
+        orderData: nextOrderData,
       );
     });
 
@@ -734,6 +760,16 @@ class FoodGroceryOrderNotifier extends StateNotifier<FoodGroceryOrderState> {
     } catch (_) {
       return const [];
     }
+  }
+
+  Future<Map<String, dynamic>> cancelOrder(
+    String orderId, {
+    String? reason,
+  }) async {
+    final ds = _ref.read(foodGroceryRemoteDatasourceProvider);
+    final res = await ds.cancelOrder(orderId, reason: reason);
+    reset();
+    return res;
   }
 
   void leaveOrderRoom() {

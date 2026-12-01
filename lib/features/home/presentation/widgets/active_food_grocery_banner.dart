@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../../../core/router/route_names.dart';
+import '../../../../core/utils/string_extensions.dart';
 import '../../../food_grocery/presentation/providers/food_grocery_order_provider.dart';
 
 class ActiveFoodGroceryBanner extends ConsumerWidget {
@@ -22,7 +23,7 @@ class ActiveFoodGroceryBanner extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isStore = order.vendorTypeLabel == 'store';
 
-    final vendorName = order.vendorDisplayName;
+    final vendorName = order.vendorDisplayName.toTitleCase();
     final total = order.total;
 
     final subtitleParts = <String>[];

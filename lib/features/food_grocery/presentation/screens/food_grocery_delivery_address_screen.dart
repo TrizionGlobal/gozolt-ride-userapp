@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart' as geocoding;
 import 'package:go_router/go_router.dart';
 import '../../../../core/router/route_names.dart';
+import '../../../../core/utils/string_extensions.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
@@ -336,7 +337,7 @@ class _FoodGroceryDeliveryAddressScreenState
                   const SizedBox(height: 8),
                   _SectionCard(
                     isDark: isDark,
-                    title: 'DELIVERY INSTRUCTIONS',
+                    title: 'Delivery Instructions',
                     icon: Icons.notes_rounded,
                     child: TextField(
                       controller: _deliveryInstructionsController,
@@ -389,7 +390,7 @@ class _FoodGroceryDeliveryAddressScreenState
                   const SizedBox(height: 12),
                   _SectionCard(
                     isDark: isDark,
-                    title: 'DELIVERY PREFERENCE',
+                    title: 'Delivery Preference',
                     icon: Icons.door_front_door_outlined,
                     child: Material(
                       type: MaterialType.transparency,
@@ -472,8 +473,8 @@ class _FoodGroceryDeliveryAddressScreenState
                 children: [
                   Text(
                     isFromCart
-                        ? 'CONTINUE TO REVIEW'
-                        : 'CONFIRM DELIVERY ADDRESS',
+                        ? 'Continue to Review'
+                        : 'Confirm Delivery Address',
                     style: AppTextStyles.labelLarge.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -789,12 +790,12 @@ class _SectionCard extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 title,
-                style: AppTextStyles.labelLarge.copyWith(
+                style: AppTextStyles.titleSmall.copyWith(
                   color: isDark
                       ? AppColors.textPrimary
                       : AppColors.textPrimaryLight,
+                  fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.4,
                 ),
               ),
             ],
@@ -1029,14 +1030,14 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
       id: previousAddress?.id ??
           DateTime.now().millisecondsSinceEpoch.toString(),
       label: _selectedLabel,
-      recipientName: _nameController.text.trim(),
+      recipientName: _nameController.text.trim().toTitleCase(),
       phoneNumber: _phoneController.text.trim(),
       apartmentDetails: _apartmentController.text.trim().isEmpty
           ? null
-          : _apartmentController.text.trim(),
-      addressLine: _addressController.text.trim(),
-      locality: _localityController.text.trim(),
-      city: _city.trim().isNotEmpty ? _city.trim() : 'Malta',
+          : _apartmentController.text.trim().toTitleCase(),
+      addressLine: _addressController.text.trim().toTitleCase(),
+      locality: _localityController.text.trim().toTitleCase(),
+      city: _city.trim().isNotEmpty ? _city.trim().toTitleCase() : 'Malta',
       postalCode: _postalCode.trim(),
       latitude: _latitude ?? previousAddress?.latitude,
       longitude: _longitude ?? previousAddress?.longitude,
@@ -1189,6 +1190,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                   icon: Icons.person_outline_rounded,
                   isDark: isDark,
                   validator: _requiredValidator,
+                  textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
                 ),
                 const SizedBox(height: 12),
@@ -1209,6 +1211,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                   hint: 'Optional',
                   icon: Icons.apartment_outlined,
                   isDark: isDark,
+                  textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
                 ),
                 const SizedBox(height: 12),
@@ -1219,6 +1222,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                   icon: Icons.location_on_outlined,
                   isDark: isDark,
                   validator: _requiredValidator,
+                  textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
                 ),
                 const SizedBox(height: 12),
@@ -1229,27 +1233,31 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                   icon: Icons.map_outlined,
                   isDark: isDark,
                   validator: _requiredValidator,
+                  textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.done,
                 ),
                 const SizedBox(height: 8),
-                CheckboxListTile(
-                  value: _isDefault,
-                  onChanged: (value) {
-                    setState(() {
-                      _isDefault = value ?? false;
-                    });
-                  },
-                  activeColor: AppColors.primaryGold,
-                  checkColor: AppColors.backgroundDark,
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: Text(
-                    'Set as default address',
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: isDark
-                          ? AppColors.textPrimary
-                          : AppColors.textPrimaryLight,
-                      fontWeight: FontWeight.w500,
+                Material(
+                  color: Colors.transparent,
+                  child: CheckboxListTile(
+                    value: _isDefault,
+                    onChanged: (value) {
+                      setState(() {
+                        _isDefault = value ?? false;
+                      });
+                    },
+                    activeColor: AppColors.primaryGold,
+                    checkColor: AppColors.backgroundDark,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: Text(
+                      'Set as default address',
+                      style: AppTextStyles.bodyMedium.copyWith(
+                        color: isDark
+                            ? AppColors.textPrimary
+                            : AppColors.textPrimaryLight,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ),
@@ -1295,6 +1303,7 @@ class _AddressTextField extends StatelessWidget {
     this.validator,
     this.keyboardType,
     this.textInputAction,
+    this.textCapitalization = TextCapitalization.none,
   });
 
   final TextEditingController controller;
@@ -1305,6 +1314,7 @@ class _AddressTextField extends StatelessWidget {
   final String? Function(String?)? validator;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
+  final TextCapitalization textCapitalization;
 
   @override
   Widget build(BuildContext context) {
@@ -1313,6 +1323,7 @@ class _AddressTextField extends StatelessWidget {
       validator: validator,
       keyboardType: keyboardType,
       textInputAction: textInputAction,
+      textCapitalization: textCapitalization,
       style: AppTextStyles.bodyMedium.copyWith(
         color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
       ),

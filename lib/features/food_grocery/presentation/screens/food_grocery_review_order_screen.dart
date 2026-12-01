@@ -7,6 +7,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../../../core/constants/asset_paths.dart';
 import '../../../../core/router/route_names.dart';
+import '../../../../core/utils/string_extensions.dart';
 import '../../data/models/food_grocery_cart.dart';
 import '../providers/food_grocery_cart_provider.dart';
 import '../providers/food_grocery_delivery_provider.dart';
@@ -107,7 +108,7 @@ class _FoodGroceryReviewOrderScreenState
                 children: [
                   _ReviewCard(
                     isDark: isDark,
-                    title: 'YOUR ORDER',
+                    title: 'Your Order',
                     icon: cart.cartType == FoodGroceryCartType.grocery
                         ? Icons.shopping_basket_outlined
                         : Icons.restaurant_outlined,
@@ -116,7 +117,8 @@ class _FoodGroceryReviewOrderScreenState
                         _SupplierRow(
                           isDark: isDark,
                           supplierName:
-                              cart.supplierName ?? 'Selected supplier',
+                              (cart.supplierName ?? 'Selected supplier')
+                                  .toTitleCase(),
                           itemCount: cart.itemCount,
                         ),
                         const SizedBox(height: 12),
@@ -144,7 +146,7 @@ class _FoodGroceryReviewOrderScreenState
                   const SizedBox(height: 12),
                   _ReviewCard(
                     isDark: isDark,
-                    title: 'DELIVERY ADDRESS',
+                    title: 'Delivery Address',
                     icon: Icons.location_on_outlined,
                     trailing: TextButton(
                       onPressed: () {
@@ -177,7 +179,7 @@ class _FoodGroceryReviewOrderScreenState
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                address.label,
+                                address.label.toTitleCase(),
                                 style: AppTextStyles.titleSmall.copyWith(
                                   color: isDark
                                       ? AppColors.textPrimary
@@ -187,7 +189,7 @@ class _FoodGroceryReviewOrderScreenState
                               ),
                               const SizedBox(height: 5),
                               Text(
-                                address.fullAddress,
+                                address.fullAddress.toTitleCase(),
                                 style: AppTextStyles.bodySmall.copyWith(
                                   color: isDark
                                       ? AppColors.textSecondary
@@ -197,7 +199,7 @@ class _FoodGroceryReviewOrderScreenState
                               ),
                               const SizedBox(height: 7),
                               Text(
-                                '${address.recipientName} • '
+                                '${address.recipientName.toTitleCase()} • '
                                 '${address.phoneNumber}',
                                 style: AppTextStyles.bodySmall.copyWith(
                                   color: isDark
@@ -212,7 +214,7 @@ class _FoodGroceryReviewOrderScreenState
                   const SizedBox(height: 12),
                   _ReviewCard(
                     isDark: isDark,
-                    title: 'DELIVERY PREFERENCE',
+                    title: 'Delivery Preference',
                     icon: Icons.delivery_dining_outlined,
                     child: Column(
                       children: [
@@ -355,7 +357,7 @@ class _FoodGroceryReviewOrderScreenState
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        'CONTINUE TO PAYMENT',
+                        'Continue to Payment',
                         style: AppTextStyles.labelLarge.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -507,13 +509,13 @@ class _ReviewCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  title,
-                  style: AppTextStyles.labelLarge.copyWith(
+                  title.toTitleCase(),
+                  style: AppTextStyles.titleSmall.copyWith(
                     color: isDark
                         ? AppColors.textPrimary
                         : AppColors.textPrimaryLight,
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 0.4,
                   ),
                 ),
               ),
@@ -633,7 +635,7 @@ class _OrderItemRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                item.name,
+                item.name.toTitleCase(),
                 style: AppTextStyles.bodyMedium.copyWith(
                   color: isDark
                       ? AppColors.textPrimary
@@ -741,7 +743,7 @@ class _PriceSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return _ReviewCard(
       isDark: isDark,
-      title: 'PRICE SUMMARY',
+      title: 'Price Summary',
       icon: Icons.receipt_long_outlined,
       child: Column(
         children: [

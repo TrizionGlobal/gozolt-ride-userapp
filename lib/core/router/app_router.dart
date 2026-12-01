@@ -92,6 +92,7 @@ import '../../features/food_grocery/presentation/screens/food_grocery_delivery_a
 import '../../features/food_grocery/presentation/screens/food_grocery_order_completed_screen.dart';
 import '../../features/food_grocery/presentation/screens/food_grocery_rating_review_screen.dart';
 import '../../features/food_grocery/presentation/screens/food_grocery_delivery_chat_screen.dart';
+import '../../features/food_grocery/presentation/screens/food_grocery_cancellation_success_screen.dart';
 
 // Quick Services
 import '../../features/quick_services/presentation/screens/service_location_screen.dart';
@@ -1970,6 +1971,21 @@ final routerProvider = Provider<GoRouter>((ref) {
                 child: child,
               );
             },
+          );
+        },
+      ),
+
+      GoRoute(
+        path: '/food-grocery/cancellation-success',
+        name: RouteNames.foodGroceryCancellationSuccess,
+        builder: (context, state) {
+          final extra = state.extra as Map<String, dynamic>? ?? {};
+          return FoodGroceryCancellationSuccessScreen(
+            refundAmount: (extra['refundAmount'] as num?)?.toDouble() ?? 0.0,
+            paymentMethod: extra['paymentMethod']?.toString() ?? 'CASH',
+            refundStatus: extra['refundStatus']?.toString() ?? 'NOT_APPLICABLE',
+            refundDays: extra['refundDays']?.toString() ?? '3-5 business days',
+            orderReference: extra['orderReference']?.toString(),
           );
         },
       ),

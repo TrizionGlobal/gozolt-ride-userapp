@@ -645,8 +645,17 @@ class FoodGroceryRemoteDatasource {
     return Map<String, dynamic>.from(raw);
   }
 
-  Future<List<Map<String, dynamic>>> getOrderHistory() async {
-    final res = await _dio.get(ApiConstants.foodGroceryOrderHistory);
+  Future<List<Map<String, dynamic>>> getOrderHistory({
+    int page = 1,
+    int limit = 10,
+  }) async {
+    final res = await _dio.get(
+      ApiConstants.foodGroceryOrderHistory,
+      queryParameters: {
+        'page': page,
+        'limit': limit,
+      },
+    );
     final data = _unwrap(res.data) as List<dynamic>;
     return data.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
@@ -669,6 +678,19 @@ class FoodGroceryRemoteDatasource {
 
   Future<Map<String, dynamic>> confirmOrderReceived(String orderId) async {
     final res = await _dio.post(ApiConstants.foodGroceryConfirmReceived(orderId));
+    return Map<String, dynamic>.from(_unwrap(res.data) as Map);
+  }
+
+  Future<Map<String, dynamic>> cancelOrder(
+    String orderId, {
+    String? reason,
+  }) async {
+    final res = await _dio.post(
+      ApiConstants.foodGroceryCancelOrder(orderId),
+      data: {
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
+    );
     return Map<String, dynamic>.from(_unwrap(res.data) as Map);
   }
 

@@ -187,7 +187,7 @@ class _FoodGroceryPaymentMethodScreenState
     final orderState = ref.watch(foodGroceryOrderProvider);
     final total = cart.total;
 
-    // Listen for Stripe payment success to navigate to Order Placement screen AFTER payment
+    // Listen for Stripe payment success or failure to navigate AFTER payment
     ref.listen<FoodGroceryOrderState>(foodGroceryOrderProvider, (previous, next) {
       if (next.isPlaced && next.orderId != null && !next.isProcessing) {
         context.pushReplacementNamed(
@@ -197,8 +197,16 @@ class _FoodGroceryPaymentMethodScreenState
             'orderId': next.orderId!,
           },
         );
-      } else if (next.hasFailed && next.errorMessage != null && !next.isProcessing) {
-        _showMessage(next.errorMessage!, isError: true);
+      } else if (next.hasFailed && !next.isProcessing) {
+        context.pushReplacementNamed(
+          RouteNames.foodGroceryOrderProcessing,
+          queryParameters: {
+            'status': 'failed',
+            if (next.orderId != null) 'orderId': next.orderId!,
+            'errorMessage': next.errorMessage ??
+                'Payment was cancelled or unsuccessful. Please try again.',
+          },
+        );
       }
     });
 
@@ -232,7 +240,7 @@ class _FoodGroceryPaymentMethodScreenState
                 children: [
                   _SectionCard(
                     isDark: isDark,
-                    title: 'CHOOSE PAYMENT METHOD',
+                    title: 'Choose Payment Method',
                     icon: Icons.account_balance_wallet_outlined,
                     child: Column(
                       children: [
@@ -292,7 +300,7 @@ class _FoodGroceryPaymentMethodScreenState
 
                   _SectionCard(
                     isDark: isDark,
-                    title: 'PRICE DETAILS',
+                    title: 'Price Details',
                     icon: Icons.receipt_long_outlined,
                     child: Column(
                       children: [
@@ -439,7 +447,10 @@ class _FoodGroceryPaymentMethodScreenState
                                 onPressed: () {
                                   ref
                                       .read(foodGroceryOrderProvider.notifier)
-                                      .reset();
+                                      .handlePaymentFailed(
+                                        orderState.orderId ?? '',
+                                        'Payment was cancelled. Please retry payment to place your order.',
+                                      );
                                 },
                                 child: Text(
                                   'Cancel',
@@ -703,12 +714,12 @@ class _SectionCard extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 title,
-                style: AppTextStyles.labelSmall.copyWith(
+                style: AppTextStyles.titleSmall.copyWith(
                   color: isDark
                       ? AppColors.textPrimary
                       : AppColors.textPrimaryLight,
+                  fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
                 ),
               ),
             ],

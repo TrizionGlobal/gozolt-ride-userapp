@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../../../core/router/route_names.dart';
+import '../../../../core/utils/string_extensions.dart';
 import '../../../ride/data/models/saved_payment_method.dart';
 import '../providers/food_grocery_cart_provider.dart';
 import '../providers/food_grocery_delivery_provider.dart';
@@ -487,7 +488,7 @@ class _OrderDetailsCard extends StatelessWidget {
           _DetailRow(
             isDark: isDark,
             label: orderState.vendorTypeLabel == 'store' ? 'Store' : 'Restaurant',
-            value: orderState.vendorDisplayName,
+            value: orderState.vendorDisplayName.toTitleCase(),
           ),
           if (orderItems.isNotEmpty) ...[
             const SizedBox(height: 14),
@@ -497,13 +498,13 @@ class _OrderDetailsCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'ORDERED ITEMS',
-              style: AppTextStyles.labelSmall.copyWith(
+              'Ordered Items',
+              style: AppTextStyles.titleSmall.copyWith(
                 color: isDark
-                    ? AppColors.textSecondary
-                    : AppColors.textSecondaryLight,
+                    ? AppColors.textPrimary
+                    : AppColors.textPrimaryLight,
+                fontSize: 15,
                 fontWeight: FontWeight.w700,
-                letterSpacing: 0.6,
               ),
             ),
             const SizedBox(height: 10),
@@ -564,7 +565,7 @@ class _ProcessingOrderItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quantity = (item['quantity'] as num?)?.toInt() ?? 1;
-    final name = item['name']?.toString() ?? 'Item';
+    final name = (item['name']?.toString() ?? 'Item').toTitleCase();
     final lineTotal = (item['lineTotal'] as num?)?.toDouble() ??
         (((item['unitPrice'] as num?)?.toDouble() ?? 0.0) * quantity);
     final variantName = item['variantName']?.toString();

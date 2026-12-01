@@ -116,6 +116,8 @@ abstract final class RouteNames {
   static const String foodGroceryRatingReview = 'food-grocery-rating-review';
   static const String foodGroceryDeliveryChat = 'food-grocery-delivery-chat';
   static const String foodGroceryHistoryDetails = 'food-grocery-history-details';
+  static const String foodGroceryCancellationSuccess =
+      'food-grocery-cancellation-success';
 
   // Quick Services
   static const String quickServicesLocation = 'quick-services-location';

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
+import '../../../../core/network/socket_service.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/utils/string_extensions.dart';
 import '../../../../core/widgets/shimmer_loading.dart';
@@ -15,22 +18,30 @@ import '../../../food_grocery/presentation/widgets/smart_product_image.dart';
 class FoodGroceryHistoryState {
   final List<Map<String, dynamic>> orders;
   final bool isLoading;
+  final bool hasMore;
+  final int page;
   final String? error;
 
   const FoodGroceryHistoryState({
     this.orders = const [],
     this.isLoading = false,
+    this.hasMore = true,
+    this.page = 1,
     this.error,
   });
 
   FoodGroceryHistoryState copyWith({
     List<Map<String, dynamic>>? orders,
     bool? isLoading,
+    bool? hasMore,
+    int? page,
     String? error,
   }) {
     return FoodGroceryHistoryState(
       orders: orders ?? this.orders,
       isLoading: isLoading ?? this.isLoading,
+      hasMore: hasMore ?? this.hasMore,
+      page: page ?? this.page,
       error: error,
     );
   }
@@ -39,28 +50,89 @@ class FoodGroceryHistoryState {
 class FoodGroceryHistoryNotifier
     extends StateNotifier<FoodGroceryHistoryState> {
   final FoodGroceryRemoteDatasource _ds;
+  final UserSocketService _socketService;
+  StreamSubscription<Map<String, dynamic>>? _statusSub;
 
-  FoodGroceryHistoryNotifier(this._ds)
+  FoodGroceryHistoryNotifier(this._ds, this._socketService)
       : super(const FoodGroceryHistoryState()) {
     Future.microtask(() => load());
+    _statusSub = _socketService.onFoodGroceryOrderStatus.listen(_onOrderStatus);
+  }
+
+  void _onOrderStatus(Map<String, dynamic> event) {
+    if (!mounted) return;
+    final eventOrderId =
+        event['orderId']?.toString() ?? event['id']?.toString();
+    final nextStatus = event['status']?.toString();
+    if (eventOrderId == null || nextStatus == null) return;
+
+    final idx = state.orders.indexWhere(
+      (o) => (o['id']?.toString() ?? o['orderId']?.toString()) == eventOrderId,
+    );
+    if (idx == -1) {
+      load();
+      return;
+    }
+
+    final updatedList = List<Map<String, dynamic>>.from(state.orders);
+    final updatedOrder = Map<String, dynamic>.from(updatedList[idx]);
+    updatedOrder['status'] = nextStatus;
+    if (event['paymentStatus'] != null) {
+      updatedOrder['paymentStatus'] = event['paymentStatus'];
+    }
+    if (event['driver'] != null) {
+      updatedOrder['driver'] = event['driver'];
+    }
+    updatedList[idx] = updatedOrder;
+    state = state.copyWith(orders: updatedList);
+  }
+
+  @override
+  void dispose() {
+    _statusSub?.cancel();
+    super.dispose();
   }
 
   Future<void> load() async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final items = await _ds.getOrderHistory();
+      final items = await _ds.getOrderHistory(page: 1, limit: 10);
       if (mounted) {
         state = FoodGroceryHistoryState(
           orders: items,
           isLoading: false,
+          hasMore: items.length >= 10,
+          page: 1,
         );
       }
     } catch (e) {
       if (mounted) {
         state = state.copyWith(
           isLoading: false,
+          hasMore: false,
           error: 'Unable to load food & grocery orders',
         );
+      }
+    }
+  }
+
+  Future<void> loadMore() async {
+    if (state.isLoading || !state.hasMore) return;
+    final nextPage = state.page + 1;
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final items = await _ds.getOrderHistory(page: nextPage, limit: 10);
+      if (mounted) {
+        state = state.copyWith(
+          orders: [...state.orders, ...items],
+          isLoading: false,
+          hasMore: items.length >= 10,
+          page: nextPage,
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        state = state.copyWith(isLoading: false);
       }
     }
   }
@@ -69,7 +141,8 @@ class FoodGroceryHistoryNotifier
 final foodGroceryHistoryProvider = StateNotifierProvider.autoDispose<
     FoodGroceryHistoryNotifier, FoodGroceryHistoryState>((ref) {
   final ds = ref.watch(foodGroceryRemoteDatasourceProvider);
-  return FoodGroceryHistoryNotifier(ds);
+  final socketService = ref.watch(socketServiceProvider);
+  return FoodGroceryHistoryNotifier(ds, socketService);
 });
 
 class FoodGroceryHistoryView extends ConsumerStatefulWidget {
@@ -259,17 +332,61 @@ class _FoodGroceryHistoryViewState
                           : AppColors.textSecondaryLight,
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  ElevatedButton(
-                    onPressed: () => context.pushNamed(RouteNames.foodGroceryHome),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primaryGold,
-                      foregroundColor: AppColors.backgroundDark,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                  const SizedBox(height: 18),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: () =>
+                            context.pushNamed(RouteNames.foodGroceryRestaurants),
+                        icon: const Icon(Icons.restaurant_rounded, size: 16),
+                        label: const Text('Order Food'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryGold,
+                          foregroundColor: AppColors.backgroundDark,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          textStyle: AppTextStyles.bodySmall.copyWith(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
                       ),
-                    ),
-                    child: const Text('Browse Stores'),
+                      const SizedBox(width: 10),
+                      ElevatedButton.icon(
+                        onPressed: () =>
+                            context.pushNamed(RouteNames.foodGroceryStores),
+                        icon: const Icon(
+                          Icons.shopping_basket_rounded,
+                          size: 16,
+                        ),
+                        label: const Text('Order Grocery'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryGold,
+                          foregroundColor: AppColors.backgroundDark,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          textStyle: AppTextStyles.bodySmall.copyWith(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -350,9 +467,29 @@ class _FoodGroceryHistoryViewState
                     ],
                   )
                 : ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
-                    itemCount: filteredOrders.length,
+                    itemCount: filteredOrders.length + (state.hasMore ? 1 : 0),
                     itemBuilder: (context, index) {
+                      if (index >= filteredOrders.length) {
+                        if (state.hasMore) {
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            ref
+                                .read(foodGroceryHistoryProvider.notifier)
+                                .loadMore();
+                          });
+                          return const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: AppColors.primaryGold,
+                                strokeWidth: 2,
+                              ),
+                            ),
+                          );
+                        }
+                        return const SizedBox.shrink();
+                      }
                       final order = filteredOrders[index];
                       final orderId = order['id']?.toString() ?? '';
                       final business = order['business'] as Map<String, dynamic>?;
@@ -402,7 +539,7 @@ class _FoodGroceryHistoryViewState
                         try {
                           final dt = DateTime.parse(createdAtStr).toLocal();
                           formattedDate =
-                              DateFormat('dd MMM yyyy, HH:mm').format(dt);
+                              DateFormat('dd MMM yyyy, h:mm a').format(dt);
                         } catch (_) {
                           formattedDate = createdAtStr;
                         }

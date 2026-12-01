@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../../../core/router/route_names.dart';
+import '../../../../core/utils/string_extensions.dart';
 import '../../data/datasources/food_grocery_remote_datasource.dart';
 import '../providers/food_grocery_cart_provider.dart';
 import '../providers/food_grocery_delivery_provider.dart';
@@ -241,7 +242,7 @@ class _FoodGroceryAwaitingSupplierScreenState
                                     ),
                                     isDark: isDark,
                                     vendorTypeLabel: order.vendorTypeLabel,
-                                    vendorName: resolvedSupplierName,
+                                    vendorName: resolvedSupplierName.toTitleCase(),
                                   )
                                 : _AwaitingStatusCard(
                                     key: const ValueKey(
@@ -249,13 +250,13 @@ class _FoodGroceryAwaitingSupplierScreenState
                                     ),
                                     isDark: isDark,
                                     vendorTypeLabel: order.vendorTypeLabel,
-                                    vendorName: resolvedSupplierName,
+                                    vendorName: resolvedSupplierName.toTitleCase(),
                                   ),
                           ),
                           const SizedBox(height: 12),
                           _InformationCard(
                             isDark: isDark,
-                            title: 'ORDER DETAILS',
+                            title: 'Order Details',
                             icon: Icons.receipt_long_outlined,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -272,7 +273,7 @@ class _FoodGroceryAwaitingSupplierScreenState
                                   label: order.vendorTypeLabel == 'store'
                                       ? 'Store'
                                       : 'Restaurant',
-                                  value: resolvedSupplierName,
+                                  value: resolvedSupplierName.toTitleCase(),
                                 ),
                                 const SizedBox(height: 14),
                                 Divider(
@@ -287,17 +288,22 @@ class _FoodGroceryAwaitingSupplierScreenState
                                       MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                      'ORDERED ITEMS',
-                                      style: AppTextStyles.labelSmall.copyWith(
+                                      'Ordered Items',
+                                      style: AppTextStyles.titleSmall.copyWith(
                                         color: isDark
-                                            ? AppColors.textSecondary
-                                            : AppColors.textSecondaryLight,
+                                            ? AppColors.textPrimary
+                                            : AppColors.textPrimaryLight,
+                                        fontSize: 15,
                                         fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.6,
                                       ),
                                     ),
                                     Text(
-                                      '$totalItemsCount ${totalItemsCount == 1 ? 'item' : 'items'}',
+                                      () {
+                                        final count = orderItems.isNotEmpty
+                                            ? orderItems.length
+                                            : totalItemsCount;
+                                        return '$count ${count == 1 ? 'item' : 'items'}';
+                                      }(),
                                       style: AppTextStyles.labelSmall.copyWith(
                                         color: isDark
                                             ? AppColors.textSecondary
@@ -484,7 +490,7 @@ class _FoodGroceryAwaitingSupplierScreenState
                           const SizedBox(height: 12),
                           _InformationCard(
                             isDark: isDark,
-                            title: 'DELIVERY ADDRESS',
+                            title: 'Delivery Address',
                             icon: Icons.location_on_outlined,
                             child: resolvedAddress == null
                                 ? Text(
@@ -841,12 +847,12 @@ class _InformationCard extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 title,
-                style: AppTextStyles.labelSmall.copyWith(
+                style: AppTextStyles.titleSmall.copyWith(
                   color: isDark
                       ? AppColors.textPrimary
                       : AppColors.textPrimaryLight,
+                  fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
                 ),
               ),
             ],
@@ -875,7 +881,7 @@ class _WhatHappensNextCard extends StatelessWidget {
     final vendorName = vendorTypeLabel == 'store' ? 'Store' : 'Restaurant';
     return _InformationCard(
       isDark: isDark,
-      title: 'WHAT HAPPENS NEXT',
+      title: 'What Happens Next',
       icon: Icons.route_outlined,
       child: Column(
         children: [
@@ -936,9 +942,10 @@ class _AwaitingOrderItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rawName = item['name']?.toString() ?? 'Item';
-    final name = rawName.isNotEmpty
-        ? '${rawName[0].toUpperCase()}${rawName.substring(1)}'
-        : rawName;
+    final name = rawName.toTitleCase();
+    final quantity = (item['quantity'] as num?)?.toInt() ?? 1;
+    final lineTotal = (item['lineTotal'] as num?)?.toDouble() ??
+        (((item['unitPrice'] as num?)?.toDouble() ?? 0.0) * quantity);
     final variantName = item['variantName']?.toString();
     final rawModifiers = (item['modifiers'] as List?) ??
         (item['addOns'] as List?) ??
@@ -986,27 +993,63 @@ class _AwaitingOrderItemRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          itemTitle,
-          style: AppTextStyles.bodyMedium.copyWith(
-            color: isDark
-                ? AppColors.textPrimary
-                : AppColors.textPrimaryLight,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        if (variantName != null && variantName.trim().isNotEmpty) ...[
-          const SizedBox(height: 2),
-          Text(
-            variantName.trim(),
-            style: AppTextStyles.bodySmall.copyWith(
-              color: isDark
-                  ? AppColors.textSecondary
-                  : AppColors.textSecondaryLight,
-              fontWeight: FontWeight.w500,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.primaryGold.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                '$quantity×',
+                style: AppTextStyles.labelSmall.copyWith(
+                  color: AppColors.primaryGold,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  text: itemTitle,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: isDark
+                        ? AppColors.textPrimary
+                        : AppColors.textPrimaryLight,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  children: [
+                    if (variantName != null && variantName.trim().isNotEmpty)
+                      TextSpan(
+                        text: ' (${variantName.trim()})',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: isDark
+                              ? AppColors.textSecondary
+                              : AppColors.textSecondaryLight,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (lineTotal > 0) ...[
+              const SizedBox(width: 8),
+              Text(
+                '€${lineTotal.toStringAsFixed(2)}',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: isDark
+                      ? AppColors.textPrimary
+                      : AppColors.textPrimaryLight,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ],
+        ),
         if (parsedModifiers.isNotEmpty) ...[
           const SizedBox(height: 5),
           for (final mod in parsedModifiers)

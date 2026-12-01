@@ -35,6 +35,7 @@ class FoodGroceryLiveTrackingScreen extends ConsumerStatefulWidget {
 class _FoodGroceryLiveTrackingScreenState
     extends ConsumerState<FoodGroceryLiveTrackingScreen> {
   bool _isRefreshing = false;
+  bool _isCancelling = false;
   bool _isLoading = true;
   LatLng? _liveDriverLocation;
   final List<StreamSubscription> _subscriptions = [];
@@ -126,6 +127,83 @@ class _FoodGroceryLiveTrackingScreenState
       sub.cancel();
     }
     super.dispose();
+  }
+
+  bool _hasWaited15Minutes(FoodGroceryOrderState order) {
+    final anchorStr = order.orderData?['acceptedAt']?.toString() ??
+        order.orderData?['createdAt']?.toString();
+    if (anchorStr == null || anchorStr.isEmpty) return false;
+    final anchor = DateTime.tryParse(anchorStr);
+    if (anchor == null) return false;
+    return DateTime.now().difference(anchor).inMinutes >= 15;
+  }
+
+  Future<void> _confirmAndCancelOrder(FoodGroceryOrderState order) async {
+    if (_isCancelling || order.orderId == null) return;
+    final isCash = order.paymentMethodType.name.toUpperCase() == 'CASH';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel Order?'),
+        content: Text(
+          isCash
+              ? 'No delivery partner has accepted your order after 15 minutes. Since you selected Cash on Delivery, no refund is needed.'
+              : 'No delivery partner has accepted your order after 15 minutes. Cancelling will refund €${order.total.toStringAsFixed(2)} to your original payment method within 3-5 business days.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Keep Waiting'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Cancel Order'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isCancelling = true);
+    try {
+      final res = await ref
+          .read(foodGroceryOrderProvider.notifier)
+          .cancelOrder(order.orderId!);
+      if (!mounted) return;
+      context.goNamed(
+        RouteNames.foodGroceryCancellationSuccess,
+        extra: {
+          'refundAmount': (res['refundAmount'] as num?)?.toDouble() ?? 0.0,
+          'paymentMethod': res['paymentMethod']?.toString() ??
+              order.paymentMethodType.name.toUpperCase(),
+          'refundStatus': res['refundStatus']?.toString() ?? 'NOT_APPLICABLE',
+          'refundDays': res['refundDays']?.toString() ?? '3-5 business days',
+          'orderReference':
+              res['orderReference']?.toString() ?? order.displayBookingId,
+        },
+      );
+    } catch (e) {
+      if (!mounted) return;
+      String msg = 'Unable to cancel order. Please try again.';
+      if (e is DioException) {
+        msg = e.response?.data?['message']?.toString() ?? msg;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isCancelling = false);
+      }
+    }
   }
 
   Future<void> _advanceTracking() async {
@@ -433,6 +511,7 @@ class _FoodGroceryLiveTrackingScreenState
                 children: [
                   _TrackingMapPlaceholder(
                     isDark: isDark,
+                    isStore: order.vendorTypeLabel == 'store',
                     stage: order.trackingStage,
                     supplierName: resolvedSupplierName,
                     deliveryAddress: deliveryAddress,
@@ -530,88 +609,136 @@ class _FoodGroceryLiveTrackingScreenState
               ),
             ),
           ),
-          child: SizedBox(
-            height: 50,
-            child: order.isArrivingSoon
-                ? ElevatedButton(
-                    onPressed: _continueToArrival,
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(
-                        double.infinity,
-                        50,
-                      ),
-                      backgroundColor: AppColors.primaryGold,
-                      foregroundColor: AppColors.backgroundDark,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          15,
-                        ),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'DELIVERY ARRIVAL',
-                          style: AppTextStyles.labelLarge.copyWith(
-                            fontWeight: FontWeight.w700,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 50,
+                child: order.isArrivingSoon
+                    ? ElevatedButton(
+                        onPressed: _continueToArrival,
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size(
+                            double.infinity,
+                            50,
+                          ),
+                          backgroundColor: AppColors.primaryGold,
+                          foregroundColor: AppColors.backgroundDark,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              15,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        const Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 20,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'DELIVERY ARRIVAL',
+                              style: AppTextStyles.labelLarge.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 20,
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  )
-                : OutlinedButton(
-                    onPressed: _isRefreshing ? null : _advanceTracking,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(
-                        double.infinity,
-                        50,
+                      )
+                    : OutlinedButton(
+                        onPressed: _isRefreshing ? null : _advanceTracking,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(
+                            double.infinity,
+                            50,
+                          ),
+                          foregroundColor: AppColors.primaryGold,
+                          side: const BorderSide(
+                            color: AppColors.primaryGold,
+                            width: 1.4,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              15,
+                            ),
+                          ),
+                        ),
+                        child: _isRefreshing
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.primaryGold,
+                                ),
+                              )
+                            : Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.refresh_rounded,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(
+                                    width: 8,
+                                  ),
+                                  Text(
+                                    'REFRESH LIVE STATUS',
+                                    style: AppTextStyles.labelLarge.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
                       ),
-                      foregroundColor: AppColors.primaryGold,
+              ),
+              if (!partnerAssigned &&
+                  !order.isArrivingSoon &&
+                  _hasWaited15Minutes(order)) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 48,
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _isCancelling
+                        ? null
+                        : () => _confirmAndCancelOrder(order),
+                    icon: _isCancelling
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.error,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.cancel_outlined,
+                            size: 18,
+                          ),
+                    label: Text(
+                      _isCancelling ? 'CANCELLING...' : 'CANCEL ORDER',
+                      style: AppTextStyles.labelLarge.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.error,
                       side: const BorderSide(
-                        color: AppColors.primaryGold,
+                        color: AppColors.error,
                         width: 1.4,
                       ),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          15,
-                        ),
+                        borderRadius: BorderRadius.circular(15),
                       ),
                     ),
-                    child: _isRefreshing
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.primaryGold,
-                            ),
-                          )
-                        : Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                Icons.refresh_rounded,
-                                size: 20,
-                              ),
-                              const SizedBox(
-                                width: 8,
-                              ),
-                              Text(
-                                'REFRESH LIVE STATUS',
-                                style: AppTextStyles.labelLarge.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
                   ),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -622,6 +749,7 @@ class _FoodGroceryLiveTrackingScreenState
 class _TrackingMapPlaceholder extends StatefulWidget {
   const _TrackingMapPlaceholder({
     required this.isDark,
+    this.isStore = false,
     required this.stage,
     required this.supplierName,
     required this.deliveryAddress,
@@ -634,6 +762,7 @@ class _TrackingMapPlaceholder extends StatefulWidget {
   });
 
   final bool isDark;
+  final bool isStore;
   final FoodGroceryTrackingStage stage;
   final String supplierName;
   final String deliveryAddress;
@@ -657,6 +786,7 @@ class _TrackingMapPlaceholderState extends State<_TrackingMapPlaceholder>
   String? _lastRouteKey;
 
   BitmapDescriptor? _navigatorIcon;
+  BitmapDescriptor? _supplierIcon;
   late AnimationController _posController;
   late AnimationController _rotController;
   LatLng? _oldPos;
@@ -795,6 +925,7 @@ class _TrackingMapPlaceholderState extends State<_TrackingMapPlaceholder>
   }
 
   Future<void> _loadNavigatorIcon() async {
+    _loadSupplierIcon();
     try {
       final icon = await BitmapDescriptor.asset(
         const ImageConfiguration(size: Size(48, 48)),
@@ -807,6 +938,68 @@ class _TrackingMapPlaceholderState extends State<_TrackingMapPlaceholder>
     } catch (e) {
       debugPrint('Error loading food_grocery_navigator.png: $e');
     }
+  }
+
+  Future<void> _loadSupplierIcon() async {
+    try {
+      const double size = 88.0;
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+
+      canvas.drawCircle(
+        const Offset(size / 2, size / 2 + 2),
+        34,
+        Paint()
+          ..color = Colors.black.withValues(alpha: 0.25)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+      );
+
+      canvas.drawCircle(
+        const Offset(size / 2, size / 2),
+        34,
+        Paint()..color = Colors.white,
+      );
+
+      canvas.drawCircle(
+        const Offset(size / 2, size / 2),
+        29,
+        Paint()..color = AppColors.primaryGold,
+      );
+
+      final iconData =
+          widget.isStore ? Icons.storefront_rounded : Icons.restaurant_rounded;
+      final textPainter = TextPainter(textDirection: TextDirection.ltr);
+      textPainter.text = TextSpan(
+        text: String.fromCharCode(iconData.codePoint),
+        style: TextStyle(
+          fontSize: 34,
+          fontFamily: iconData.fontFamily,
+          package: iconData.fontPackage,
+          color: const Color(0xFF072B52),
+        ),
+      );
+      textPainter.layout();
+      textPainter.paint(
+        canvas,
+        Offset(
+          (size - textPainter.width) / 2,
+          (size - textPainter.height) / 2,
+        ),
+      );
+
+      final img = await recorder
+          .endRecording()
+          .toImage(size.toInt(), size.toInt());
+      final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData != null && mounted) {
+        setState(() {
+          _supplierIcon = BitmapDescriptor.bytes(
+            byteData.buffer.asUint8List(),
+            imagePixelRatio: 2.0,
+          );
+        });
+      }
+    } catch (_) {}
   }
 
   double _computeBearing(LatLng from, LatLng to) {
@@ -1009,13 +1202,15 @@ class _TrackingMapPlaceholderState extends State<_TrackingMapPlaceholder>
         Marker(
           markerId: const MarkerId('supplier'),
           position: _supplierLocation,
+          anchor: const Offset(0.5, 0.5),
           infoWindow: InfoWindow(
             title: widget.supplierName,
             snippet: 'Pickup location',
           ),
-          icon: BitmapDescriptor.defaultMarkerWithHue(
-            BitmapDescriptor.hueYellow,
-          ),
+          icon: _supplierIcon ??
+              BitmapDescriptor.defaultMarkerWithHue(
+                BitmapDescriptor.hueYellow,
+              ),
         ),
       );
     }
@@ -1385,12 +1580,12 @@ class _TrackingTimelineCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'ORDER PROGRESS',
-            style: AppTextStyles.labelSmall.copyWith(
+            'Order Progress',
+            style: AppTextStyles.titleSmall.copyWith(
               color:
                   isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
+              fontSize: 15,
               fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
             ),
           ),
           const SizedBox(height: 15),

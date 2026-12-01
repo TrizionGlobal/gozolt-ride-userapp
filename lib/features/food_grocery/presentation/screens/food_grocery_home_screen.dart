@@ -33,12 +33,9 @@ class _FoodGroceryHomeScreenState extends ConsumerState<FoodGroceryHomeScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       ref.read(foodGroceryOrderProvider.notifier).getActiveOrder();
-      final delivery = ref.read(foodGroceryDeliveryProvider);
-      if (delivery.selectedAddress == null) {
-        await ref
-            .read(foodGroceryDeliveryProvider.notifier)
-            .requestCurrentLocation();
-      }
+      await ref
+          .read(foodGroceryDeliveryProvider.notifier)
+          .refreshAddresses();
       if (!mounted) return;
       _maybePromptAddressSheet(ref.read(foodGroceryDeliveryProvider));
     });
