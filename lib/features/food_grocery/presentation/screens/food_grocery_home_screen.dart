@@ -549,8 +549,8 @@ class _FoodGroceryHomeScreenState extends ConsumerState<FoodGroceryHomeScreen> {
                               const SizedBox(width: 12),
                           itemBuilder: (context, index) {
                             final store = stores[index];
-                            final categoryText = store.mainCategories.isNotEmpty
-                                ? '${store.mainCategories.take(2).map((c) => c.toTitleCase()).join(', ')} • Supermarket'
+                            final categoryText = store.categoryText.isNotEmpty
+                                ? store.categoryText
                                 : 'Groceries & Essentials';
                             final isClosed = !store.isOrderable;
                             final deliveryState =
