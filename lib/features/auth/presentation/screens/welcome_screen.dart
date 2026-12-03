@@ -31,7 +31,7 @@ class WelcomeScreen extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 32),
                     child: Column(
                       children: [
-                        const Spacer(flex: 3),
+                        const Spacer(flex: 2),
 
                         // ── Logo with text ─────────────────────────────
                         Image.asset(
@@ -42,8 +42,8 @@ class WelcomeScreen extends ConsumerWidget {
                           fit: BoxFit.contain,
                         ),
 
-                        const SizedBox(height: 24),
-                        
+                        const SizedBox(height: 12),
+
                         // ── New Tagline ────────────────────────────────────
                         Text(
                           'Your Complete Mobility Solution',
@@ -51,15 +51,8 @@ class WelcomeScreen extends ConsumerWidget {
                             color: AppColors.textMuted,
                           ),
                         ),
-                        // const SizedBox(height: 8),
-                        // Text(
-                        //   'Cabs, Rentals, Bikes & Airport Transport.',
-                        //   style: AppTextStyles.bodyMedium.copyWith(
-                        //     color: AppColors.textMuted,
-                        //   ),
-                        // ),
 
-                        const Spacer(flex: 2),
+                        const SizedBox(height: 36),
 
                         // ── Log In button (filled gold) ────────────────
                         GozoltButton(
