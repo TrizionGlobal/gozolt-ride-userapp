@@ -13,7 +13,6 @@ import '../../../../core/utils/app_date_utils.dart';
 import '../../../../core/utils/string_extensions.dart';
 import '../../../food_grocery/data/datasources/food_grocery_remote_datasource.dart';
 import '../../../food_grocery/presentation/providers/food_grocery_order_provider.dart';
-import '../widgets/supplier_rating_modal.dart';
 import 'food_grocery_history_view.dart';
 
 final foodGroceryOrderDetailsProvider = FutureProvider.autoDispose
@@ -50,7 +49,7 @@ class FoodGroceryHistoryDetailsScreen extends ConsumerStatefulWidget {
 
 class _FoodGroceryHistoryDetailsScreenState
     extends ConsumerState<FoodGroceryHistoryDetailsScreen> {
-  void _openRatingModal(Map<String, dynamic> order) {
+  Future<void> _openRatingModal(Map<String, dynamic> order) async {
     final business = order['business'] as Map<String, dynamic>?;
     final storeName = business?['name']?.toString() ??
         order['businessName']?.toString() ??
@@ -60,26 +59,38 @@ class _FoodGroceryHistoryDetailsScreenState
     final refCode = order['formattedBookingId']?.toString() ??
         order['orderReference']?.toString() ??
         '';
+    final driverMap = order['driver'] is Map
+        ? Map<String, dynamic>.from(order['driver'] as Map)
+        : null;
+    final driverVehicle = [
+      driverMap?['vehicleType']?.toString().trim() ?? '',
+      [
+        driverMap?['vehicleMake']?.toString().trim() ?? '',
+        driverMap?['vehicleModel']?.toString().trim() ?? '',
+      ].where((s) => s.isNotEmpty).join(' '),
+      driverMap?['vehiclePlate']?.toString().trim() ?? '',
+    ].where((s) => s.isNotEmpty).join(' • ');
 
-    SupplierRatingModal.show(
-      context,
-      supplierName: storeName,
-      serviceTitle: isGrocery ? 'Grocery Delivery' : 'Food Delivery',
-      bookingReference: refCode.isNotEmpty ? 'Order ID: $refCode' : null,
-      onSubmitRating: (rating, review) async {
-        final ds = ref.read(foodGroceryRemoteDatasourceProvider);
-        await ds.rateOrder(
-          orderId: widget.orderId,
-          overallRating: rating,
-          supplierRating: rating,
-          deliveryRating: rating,
-          tags: const [],
-          comment: review,
-        );
-        ref.invalidate(foodGroceryOrderDetailsProvider(widget.orderId));
-        ref.invalidate(foodGroceryHistoryProvider);
+    final rated = await context.pushNamed<bool>(
+      RouteNames.foodGroceryRatingReview,
+      extra: <String, dynamic>{
+        'orderId': widget.orderId,
+        'displayOrderId': refCode.isNotEmpty ? refCode : widget.orderId,
+        'supplierName': storeName,
+        'supplierImageUrl': business?['imageUrl']?.toString(),
+        'driverName': driverMap?['name']?.toString(),
+        'driverPhotoUrl': driverMap?['avatarUrl']?.toString() ??
+            driverMap?['profilePhotoUrl']?.toString(),
+        'driverVehicle': driverVehicle,
+        'driverRating': (driverMap?['rating'] as num?)?.toDouble(),
+        'isGrocery': isGrocery,
+        'fromHistory': true,
       },
     );
+    if (rated == true && mounted) {
+      ref.invalidate(foodGroceryOrderDetailsProvider(widget.orderId));
+      ref.invalidate(foodGroceryHistoryProvider);
+    }
   }
 
   Color _getStatusColor(String status) {
@@ -304,6 +315,9 @@ class _FoodGroceryHistoryDetailsScreenState
         .toTitleCase();
     final storeAddress =
         (business?['address']?.toString() ?? '').toTitleCase();
+    final storeImageUrl = business?['imageUrl']?.toString().trim() ??
+        order['businessImageUrl']?.toString().trim() ??
+        '';
 
     final driver = order['driver'] as Map<String, dynamic>?;
     final items = (order['items'] as List<dynamic>?)
@@ -364,6 +378,7 @@ class _FoodGroceryHistoryDetailsScreenState
     final paymentStatus =
         (order['paymentStatus'] ?? 'PENDING').toString().toUpperCase();
     final rating = order['rating'] as Map<String, dynamic>?;
+    final isRated = order['isRated'] == true || rating != null;
 
     final createdAtFormatted = AppDateUtils.formatDateTime(order['createdAt']);
 
@@ -536,19 +551,35 @@ class _FoodGroceryHistoryDetailsScreenState
             isDark: isDark,
             child: Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryGold.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    isGrocery
-                        ? Icons.local_grocery_store_rounded
-                        : Icons.restaurant_rounded,
-                    color: AppColors.primaryGold,
-                    size: 22,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryGold.withValues(alpha: 0.14),
+                    ),
+                    child: storeImageUrl.isNotEmpty
+                        ? Image.network(
+                            storeImageUrl,
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Icon(
+                              isGrocery
+                                  ? Icons.local_grocery_store_rounded
+                                  : Icons.restaurant_rounded,
+                              color: AppColors.primaryGold,
+                              size: 22,
+                            ),
+                          )
+                        : Icon(
+                            isGrocery
+                                ? Icons.local_grocery_store_rounded
+                                : Icons.restaurant_rounded,
+                            color: AppColors.primaryGold,
+                            size: 22,
+                          ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -812,16 +843,36 @@ class _FoodGroceryHistoryDetailsScreenState
                     radius: 22,
                     backgroundColor:
                         AppColors.primaryGold.withValues(alpha: 0.18),
-                    child: Text(
-                      (driver['name']?.toString().isNotEmpty == true
-                              ? driver['name'].toString()[0]
-                              : 'C')
-                          .toUpperCase(),
-                      style: AppTextStyles.titleMedium.copyWith(
-                        color: AppColors.primaryGold,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+                    child: (driver['avatarUrl']?.toString().trim().isNotEmpty ==
+                            true)
+                        ? ClipOval(
+                            child: Image.network(
+                              driver['avatarUrl'].toString().trim(),
+                              width: 44,
+                              height: 44,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Text(
+                                (driver['name']?.toString().isNotEmpty == true
+                                        ? driver['name'].toString()[0]
+                                        : 'C')
+                                    .toUpperCase(),
+                                style: AppTextStyles.titleMedium.copyWith(
+                                  color: AppColors.primaryGold,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          )
+                        : Text(
+                            (driver['name']?.toString().isNotEmpty == true
+                                    ? driver['name'].toString()[0]
+                                    : 'C')
+                                .toUpperCase(),
+                            style: AppTextStyles.titleMedium.copyWith(
+                              color: AppColors.primaryGold,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1035,7 +1086,7 @@ class _FoodGroceryHistoryDetailsScreenState
                 ),
               ),
             ),
-          ] else if (isCompleted && rating == null) ...[
+          ] else if (isCompleted && !isRated) ...[
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,

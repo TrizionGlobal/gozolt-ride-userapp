@@ -52,34 +52,56 @@ class FoodGroceryOrderCompletedScreen extends ConsumerWidget {
 
     final total = verification.amount > 0 ? verification.amount : order.total;
 
+    final backendPaymentMethod =
+        order.orderData?['paymentMethod']?.toString().toUpperCase();
+    final backendPaymentStatus =
+        order.orderData?['paymentStatus']?.toString().toUpperCase();
+    final cashCollected = order.orderData?['cashCollected'] == true;
+    final isCashOrder = backendPaymentMethod == 'CASH' ||
+        verification.paymentStatus !=
+            FoodGroceryDeliveryPaymentStatus.paidOnline;
+
     final String paymentMethod;
     final String paymentStatus;
     final Color paymentStatusColor;
 
-    switch (verification.paymentStatus) {
-      case FoodGroceryDeliveryPaymentStatus.paidOnline:
-        paymentMethod = 'Card';
-        paymentStatus = 'Paid online';
-        paymentStatusColor = AppColors.success;
-
-      case FoodGroceryDeliveryPaymentStatus.cashDue:
-        paymentMethod = 'Cash';
-        paymentStatus = 'Payment pending';
-        paymentStatusColor = AppColors.error;
-
-      case FoodGroceryDeliveryPaymentStatus.cashCollected:
-        paymentMethod = 'Cash';
-        paymentStatus = 'Cash payment completed';
-        paymentStatusColor = AppColors.success;
+    if (!isCashOrder) {
+      paymentMethod = 'Card';
+      paymentStatus = 'Paid online';
+      paymentStatusColor = AppColors.success;
+    } else if (cashCollected ||
+        backendPaymentStatus == 'COMPLETED' ||
+        verification.paymentStatus ==
+            FoodGroceryDeliveryPaymentStatus.cashCollected) {
+      paymentMethod = 'Cash';
+      paymentStatus = 'Cash payment completed';
+      paymentStatusColor = AppColors.success;
+    } else {
+      paymentMethod = 'Cash';
+      paymentStatus = 'Payment pending';
+      paymentStatusColor = AppColors.error;
     }
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: Column(
-        children: [
-          const FoodGroceryHeader(
-            title: 'Order Completed',
-          ),
+    void handleBackToHome() {
+      ref.read(foodGroceryOrderProvider.notifier).reset();
+      context.goNamed(RouteNames.foodGroceryHome);
+    }
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          handleBackToHome();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: Column(
+          children: [
+            FoodGroceryHeader(
+              title: 'Order Completed',
+              onBackPressed: handleBackToHome,
+            ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(
@@ -106,11 +128,6 @@ class FoodGroceryOrderCompletedScreen extends ConsumerWidget {
                   paymentMethod: paymentMethod,
                   paymentStatus: paymentStatus,
                   paymentStatusColor: paymentStatusColor,
-                ),
-                const SizedBox(height: 14),
-                _GoCoinsCard(
-                  isDark: isDark,
-                  orderTotal: total,
                 ),
                 const SizedBox(height: 14),
                 _HelpCard(
@@ -141,43 +158,41 @@ class FoodGroceryOrderCompletedScreen extends ConsumerWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: () {
-                    final orderId = order.orderId;
-                    if (orderId != null) {
-                      ref
-                          .read(foodGroceryOrderProvider.notifier)
-                          .confirmOrderReceived(orderId);
-                    }
-                    context.pushNamed(
-                      RouteNames.foodGroceryRatingReview,
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryGold,
-                    foregroundColor: AppColors.backgroundDark,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15),
+              if (order.orderData?['isRated'] != true &&
+                  order.orderData?['rating'] == null) ...[
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      context.pushNamed(
+                        RouteNames.foodGroceryRatingReview,
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primaryGold,
+                      foregroundColor: AppColors.backgroundDark,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    'RATE YOUR ORDER',
-                    style: AppTextStyles.labelLarge.copyWith(
-                      fontWeight: FontWeight.w700,
+                    child: Text(
+                      'RATE YOUR ORDER',
+                      style: AppTextStyles.labelLarge.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 9),
+                const SizedBox(height: 9),
+              ],
               SizedBox(
                 width: double.infinity,
                 height: 46,
                 child: OutlinedButton(
                   onPressed: () {
+                    ref.read(foodGroceryOrderProvider.notifier).reset();
                     context.goNamed(
                       RouteNames.foodGroceryHome,
                     );
@@ -206,6 +221,7 @@ class FoodGroceryOrderCompletedScreen extends ConsumerWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -389,88 +405,6 @@ class _PaymentSummaryCard extends StatelessWidget {
           emphasize: true,
         ),
       ],
-    );
-  }
-}
-
-class _GoCoinsCard extends StatelessWidget {
-  const _GoCoinsCard({
-    required this.isDark,
-    required this.orderTotal,
-  });
-
-  final bool isDark;
-  final double orderTotal;
-
-  @override
-  Widget build(BuildContext context) {
-    final estimatedReward = orderTotal * 0.01;
-    final coinsCollected = orderTotal;
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.primaryGold.withValues(
-          alpha: isDark ? 0.14 : 0.10,
-        ),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: AppColors.primaryGold.withValues(
-            alpha: 0.38,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 43,
-            height: 43,
-            decoration: const BoxDecoration(
-              color: AppColors.primaryGold,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.monetization_on_outlined,
-              size: 23,
-              color: AppColors.backgroundDark,
-            ),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'GO Coins reward',
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: isDark
-                        ? AppColors.textPrimary
-                        : AppColors.textPrimaryLight,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${coinsCollected.toStringAsFixed(2)} GO Coins collected • '
-                  'Value €${estimatedReward.toStringAsFixed(2)}',
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: isDark
-                        ? AppColors.textSecondary
-                        : AppColors.textSecondaryLight,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Text(
-            '1%',
-            style: AppTextStyles.titleMedium.copyWith(
-              color: AppColors.primaryGoldDark,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

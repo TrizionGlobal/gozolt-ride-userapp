@@ -11,11 +11,13 @@ class FoodGroceryDeliveryChatArguments {
     required this.orderId,
     required this.partnerName,
     required this.partnerPhone,
+    this.displayOrderId,
   });
- 
+
   final String orderId;
   final String partnerName;
   final String? partnerPhone;
+  final String? displayOrderId;
 }
  
 class FoodGroceryDeliveryChatScreen extends ConsumerStatefulWidget {
@@ -23,12 +25,14 @@ class FoodGroceryDeliveryChatScreen extends ConsumerStatefulWidget {
     required this.orderId,
     required this.partnerName,
     required this.partnerPhone,
+    this.displayOrderId,
     super.key,
   });
- 
+
   final String orderId;
   final String partnerName;
   final String? partnerPhone;
+  final String? displayOrderId;
  
   @override
   ConsumerState<FoodGroceryDeliveryChatScreen> createState() =>
@@ -210,7 +214,7 @@ class _FoodGroceryDeliveryChatScreenState
                     ),
                   ),
                   Text(
-                    'Order ID: ${widget.orderId}',
+                    'Order ID: ${widget.displayOrderId ?? widget.orderId}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.labelSmall.copyWith(

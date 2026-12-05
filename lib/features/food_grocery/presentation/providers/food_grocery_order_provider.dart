@@ -132,10 +132,15 @@ class FoodGroceryOrderState {
       paymentMethodType == PaymentMethodType.cash ||
       orderData?['paymentMethod']?.toString().toUpperCase() == 'CASH';
 
-  bool get hasActiveOrder =>
-      orderId != null &&
-      status != FoodGroceryOrderStatus.idle &&
-      status != FoodGroceryOrderStatus.failed;
+  bool get hasActiveOrder {
+    if (orderId == null ||
+        status == FoodGroceryOrderStatus.idle ||
+        status == FoodGroceryOrderStatus.failed) {
+      return false;
+    }
+    final backendStatus = orderData?['status']?.toString().toUpperCase();
+    return backendStatus != 'COMPLETED' && backendStatus != 'CANCELLED';
+  }
 
   int get trackingStep => trackingStage.index;
 
@@ -535,7 +540,9 @@ class FoodGroceryOrderNotifier extends StateNotifier<FoodGroceryOrderState> {
         orderData: latest,
         businessName: latest['business']?['name']?.toString() ?? state.businessName,
         businessType: state.businessType,
-        paymentMethodType: PaymentMethodType.card,
+        paymentMethodType: paymentMethod == 'CASH'
+            ? PaymentMethodType.cash
+            : PaymentMethodType.card,
         total: state.total,
         trackingStage: _backendStatusToStage(latest['status']?.toString()),
         isLoading: false,
@@ -603,6 +610,11 @@ class FoodGroceryOrderNotifier extends StateNotifier<FoodGroceryOrderState> {
         status: orderStatus,
         trackingStage: stage,
         orderData: nextOrderData,
+        errorMessage: backendStatus == 'CANCELLED'
+            ? (event['reason']?.toString() ??
+                nextOrderData['cancellationReason']?.toString() ??
+                'Your order was declined or cancelled.')
+            : state.errorMessage,
       );
     });
 
@@ -745,6 +757,19 @@ class FoodGroceryOrderNotifier extends StateNotifier<FoodGroceryOrderState> {
           final socket = _ref.read(socketServiceProvider);
           socket.joinFoodGroceryOrder(orderId);
           _listenToOrderUpdates(orderId);
+        }
+      } else if (state.orderId != null) {
+        final latest = await ds.getOrderDetails(state.orderId!);
+        if (!mounted) return null;
+        final latestStatus = latest['status']?.toString().toUpperCase();
+        if (latestStatus == 'CANCELLED') {
+          state = state.copyWith(
+            status: FoodGroceryOrderStatus.failed,
+            orderData: latest,
+            errorMessage: latest['cancellationReason']?.toString() ??
+                'Your order was declined or cancelled.',
+            isLoading: false,
+          );
         }
       }
       return order;

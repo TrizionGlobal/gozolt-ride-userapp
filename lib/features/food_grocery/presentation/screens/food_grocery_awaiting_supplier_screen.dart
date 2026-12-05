@@ -119,6 +119,8 @@ class _FoodGroceryAwaitingSupplierScreenState
         context.pushReplacementNamed(
           RouteNames.foodGroceryLiveTracking,
         );
+      } else if (next.status == FoodGroceryOrderStatus.failed && mounted) {
+        _pollTimer?.cancel();
       }
     });
 
@@ -137,6 +139,10 @@ class _FoodGroceryAwaitingSupplierScreenState
     final resolvedSupplierName = order.vendorDisplayName.isNotEmpty
         ? order.vendorDisplayName
         : (cart.supplierName ?? (order.vendorTypeLabel == 'store' ? 'Selected store' : 'Selected restaurant'));
+
+    final isCancelled =
+        order.status == FoodGroceryOrderStatus.failed ||
+            order.orderData?['status']?.toString().toUpperCase() == 'CANCELLED';
 
     final structuredOrderId = order.displayBookingId.isNotEmpty
         ? order.displayBookingId
@@ -206,6 +212,11 @@ class _FoodGroceryAwaitingSupplierScreenState
 
     return PopScope(
       canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          context.goNamed(RouteNames.foodGroceryHome);
+        }
+      },
       child: Scaffold(
         backgroundColor:
             isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
@@ -213,6 +224,7 @@ class _FoodGroceryAwaitingSupplierScreenState
           children: [
             FoodGroceryHeader(
               title: 'Order Status',
+              onBackPressed: () => context.goNamed(RouteNames.foodGroceryHome),
               deliveryLocation: resolvedAddress != null
                   ? (resolvedAddress.addressLine.isNotEmpty
                       ? resolvedAddress.addressLine
@@ -222,7 +234,7 @@ class _FoodGroceryAwaitingSupplierScreenState
             Expanded(
               child: SafeArea(
                 top: false,
-                child: order.isPlaced
+                child: (order.isPlaced || isCancelled)
                     ? ListView(
                         padding: const EdgeInsets.fromLTRB(
                           16,
@@ -235,8 +247,18 @@ class _FoodGroceryAwaitingSupplierScreenState
                             duration: const Duration(
                               milliseconds: 250,
                             ),
-                            child: order.isSupplierAccepted
-                                ? _AcceptedStatusCard(
+                            child: isCancelled
+                                ? _CancelledStatusCard(
+                                    key: const ValueKey(
+                                      'cancelled',
+                                    ),
+                                    isDark: isDark,
+                                    vendorTypeLabel: order.vendorTypeLabel,
+                                    vendorName: resolvedSupplierName.toTitleCase(),
+                                    reason: order.errorMessage,
+                                  )
+                                : order.isSupplierAccepted
+                                    ? _AcceptedStatusCard(
                                     key: const ValueKey(
                                       'accepted',
                                     ),
@@ -543,7 +565,7 @@ class _FoodGroceryAwaitingSupplierScreenState
             ),
           ],
         ),
-        bottomNavigationBar: order.isPlaced
+        bottomNavigationBar: (order.isPlaced || isCancelled)
             ? SafeArea(
                 top: false,
                 child: Container(
@@ -565,7 +587,34 @@ class _FoodGroceryAwaitingSupplierScreenState
                   ),
                   child: SizedBox(
                     height: 50,
-                    child: order.isSupplierAccepted
+                    child: isCancelled
+                        ? ElevatedButton(
+                            onPressed: () {
+                              ref.read(foodGroceryOrderProvider.notifier).reset();
+                              context.go(RouteNames.home);
+                            },
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: const Size(
+                                double.infinity,
+                                50,
+                              ),
+                              backgroundColor: AppColors.primaryGold,
+                              foregroundColor: AppColors.backgroundDark,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  15,
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              'RETURN HOME',
+                              style: AppTextStyles.labelLarge.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          )
+                        : order.isSupplierAccepted
                         ? ElevatedButton(
                             onPressed: _continueToTracking,
                             style: ElevatedButton.styleFrom(
@@ -685,6 +734,38 @@ class _AwaitingStatusCard extends StatelessWidget {
       message: 'Your order has been sent to $vendorName. '
           'We will notify you as soon as it is accepted.',
       showProgress: true,
+    );
+  }
+}
+
+class _CancelledStatusCard extends StatelessWidget {
+  const _CancelledStatusCard({
+    super.key,
+    required this.isDark,
+    required this.vendorTypeLabel,
+    required this.vendorName,
+    this.reason,
+  });
+
+  final bool isDark;
+  final String vendorTypeLabel;
+  final String vendorName;
+  final String? reason;
+
+  @override
+  Widget build(BuildContext context) {
+    final vendorLabel = vendorTypeLabel == 'store' ? 'Store' : 'Restaurant';
+    return _StatusCard(
+      isDark: isDark,
+      icon: Icons.cancel_rounded,
+      iconColor: AppColors.error,
+      backgroundColor: AppColors.error.withValues(alpha: 0.10),
+      borderColor: AppColors.error.withValues(alpha: 0.40),
+      title: 'Order Cancelled by $vendorLabel',
+      message: (reason != null && reason!.trim().isNotEmpty)
+          ? '$vendorName declined your order: $reason'
+          : '$vendorName was unable to accept your order.',
+      showProgress: false,
     );
   }
 }
