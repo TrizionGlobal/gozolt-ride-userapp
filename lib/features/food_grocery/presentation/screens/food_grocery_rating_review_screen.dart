@@ -154,16 +154,27 @@ class _FoodGroceryRatingReviewScreenState
     final order = ref.watch(foodGroceryOrderProvider);
     final rating = ref.watch(foodGroceryRatingProvider);
 
-    final isGrocery = cart.cartType == FoodGroceryCartType.grocery;
+    final isGrocery = order.businessType?.toUpperCase() == 'STORE' ||
+        order.businessType?.toUpperCase() == 'GROCERY' ||
+        cart.cartType == FoodGroceryCartType.grocery;
 
-    final supplierName = cart.supplierName ??
-        (isGrocery ? 'Selected grocery store' : 'Selected restaurant');
+    final supplierName = order.vendorDisplayName.isNotEmpty
+        ? order.vendorDisplayName
+        : (cart.supplierName ??
+            (isGrocery ? 'Selected grocery store' : 'Selected restaurant'));
 
     final supplierType = isGrocery ? 'Grocery store' : 'Restaurant';
 
     final qualityTitle = isGrocery ? 'Product quality' : 'Food quality';
 
-    final orderId = order.orderId ?? 'Pending';
+    final orderId = (order.formattedBookingId != null &&
+            order.formattedBookingId!.trim().isNotEmpty)
+        ? order.formattedBookingId!
+        : (order.orderReference != null &&
+                order.orderReference!.trim().isNotEmpty)
+            ? order.orderReference!
+            : (order.orderId ?? 'Pending');
+    final submitOrderId = order.orderId ?? orderId;
 
     return Scaffold(
       backgroundColor:
@@ -188,7 +199,7 @@ class _FoodGroceryRatingReviewScreenState
                     isDark: isDark,
                     supplierName: supplierName,
                     supplierType: supplierType,
-                    orderId: orderId,
+                    orderId: submitOrderId,
                   ),
                   const SizedBox(height: 13),
                   _RatingSection(
@@ -313,7 +324,7 @@ class _FoodGroceryRatingReviewScreenState
                       ? null
                       : () {
                           _submitReview(
-                            orderId: orderId,
+                            orderId: submitOrderId,
                             supplierName: supplierName,
                           );
                         },

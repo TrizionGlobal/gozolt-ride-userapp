@@ -27,6 +27,7 @@ class _FoodGroceryPaymentMethodScreenState
     extends ConsumerState<FoodGroceryPaymentMethodScreen> {
   bool? _isCashSelected;
   bool _isLaunchingCheckout = false;
+  bool _hasNavigatedToOrderResult = false;
 
   @override
   void initState() {
@@ -189,7 +190,15 @@ class _FoodGroceryPaymentMethodScreenState
 
     // Listen for Stripe payment success or failure to navigate AFTER payment
     ref.listen<FoodGroceryOrderState>(foodGroceryOrderProvider, (previous, next) {
-      if (next.isPlaced && next.orderId != null && !next.isProcessing) {
+      if (_hasNavigatedToOrderResult) return;
+      final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? false;
+      if (!isCurrentRoute) return;
+
+      final becamePlaced = !(previous?.isPlaced ?? false) && next.isPlaced;
+      final becameFailed = !(previous?.hasFailed ?? false) && next.hasFailed;
+
+      if (becamePlaced && next.orderId != null && !next.isProcessing) {
+        _hasNavigatedToOrderResult = true;
         context.pushReplacementNamed(
           RouteNames.foodGroceryOrderProcessing,
           queryParameters: {
@@ -197,7 +206,8 @@ class _FoodGroceryPaymentMethodScreenState
             'orderId': next.orderId!,
           },
         );
-      } else if (next.hasFailed && !next.isProcessing) {
+      } else if (becameFailed && !next.isProcessing) {
+        _hasNavigatedToOrderResult = true;
         context.pushReplacementNamed(
           RouteNames.foodGroceryOrderProcessing,
           queryParameters: {

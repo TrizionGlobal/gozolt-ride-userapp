@@ -76,6 +76,14 @@ class _FoodGroceryDeliveryArrivalScreenState
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    ref.listen<FoodGroceryOrderState>(foodGroceryOrderProvider, (_, next) {
+      if (!mounted) return;
+      final backendStatus = next.orderData?['status']?.toString().toUpperCase();
+      if (backendStatus == 'COMPLETED') {
+        context.pushReplacementNamed(RouteNames.foodGroceryOrderCompleted);
+      }
+    });
+
     final verificationState = ref.watch(
       foodGroceryDeliveryVerificationProvider,
     );

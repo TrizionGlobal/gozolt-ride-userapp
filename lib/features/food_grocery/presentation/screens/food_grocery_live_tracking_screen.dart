@@ -65,7 +65,7 @@ class _FoodGroceryLiveTrackingScreenState
 
       _setupSubscriptions();
 
-      _pollTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
         if (!mounted) return;
         final o = ref.read(foodGroceryOrderProvider);
         if (o.orderId != null) {
@@ -84,7 +84,12 @@ class _FoodGroceryLiveTrackingScreenState
         if (order.orderId != null) {
           ref.read(foodGroceryOrderProvider.notifier).pollOrderStatus(order.orderId!);
         }
-        final statusStr = data['status']?.toString();
+        final statusStr = data['status']?.toString().toUpperCase();
+        if (statusStr == 'COMPLETED') {
+          _pollTimer?.cancel();
+          context.pushReplacementNamed(RouteNames.foodGroceryOrderCompleted);
+          return;
+        }
         if (statusStr == 'ARRIVED_AT_CUSTOMER' || statusStr == 'ARRIVING_SOON') {
           _continueToArrival();
         }
@@ -307,7 +312,14 @@ class _FoodGroceryLiveTrackingScreenState
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     ref.listen<FoodGroceryOrderState>(foodGroceryOrderProvider, (_, next) {
-      if (next.orderId != null && !next.isSupplierAccepted && mounted) {
+      if (!mounted) return;
+      final backendStatus = next.orderData?['status']?.toString().toUpperCase();
+      if (backendStatus == 'COMPLETED') {
+        _pollTimer?.cancel();
+        context.pushReplacementNamed(RouteNames.foodGroceryOrderCompleted);
+        return;
+      }
+      if (next.orderId != null && !next.isSupplierAccepted) {
         _pollTimer?.cancel();
         context.pushReplacementNamed(RouteNames.foodGroceryAwaitingSupplier);
       }
