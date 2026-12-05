@@ -2079,9 +2079,23 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/food-grocery/rating-review',
         name: RouteNames.foodGroceryRatingReview,
         pageBuilder: (context, state) {
+          final extra = state.extra is Map<String, dynamic>
+              ? state.extra as Map<String, dynamic>
+              : null;
           return CustomTransitionPage(
             key: state.pageKey,
-            child: const FoodGroceryRatingReviewScreen(),
+            child: FoodGroceryRatingReviewScreen(
+              orderId: extra?['orderId']?.toString(),
+              displayOrderId: extra?['displayOrderId']?.toString(),
+              supplierName: extra?['supplierName']?.toString(),
+              supplierImageUrl: extra?['supplierImageUrl']?.toString(),
+              driverName: extra?['driverName']?.toString(),
+              driverPhotoUrl: extra?['driverPhotoUrl']?.toString(),
+              driverVehicle: extra?['driverVehicle']?.toString(),
+              driverRating: (extra?['driverRating'] as num?)?.toDouble(),
+              isGrocery: extra?['isGrocery'] as bool?,
+              fromHistory: extra?['fromHistory'] == true,
+            ),
             transitionsBuilder: (
               context,
               animation,

@@ -1,4 +1,7 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/datasources/food_grocery_remote_datasource.dart';
 
 class FoodGroceryRatingState {
   const FoodGroceryRatingState({
@@ -52,7 +55,10 @@ class FoodGroceryRatingState {
 }
 
 class FoodGroceryRatingNotifier extends StateNotifier<FoodGroceryRatingState> {
-  FoodGroceryRatingNotifier() : super(const FoodGroceryRatingState());
+  FoodGroceryRatingNotifier(this._datasource)
+      : super(const FoodGroceryRatingState());
+
+  final FoodGroceryRemoteDatasource _datasource;
 
   void setOverallRating(int rating) {
     state = state.copyWith(
@@ -116,21 +122,13 @@ class FoodGroceryRatingNotifier extends StateNotifier<FoodGroceryRatingState> {
     );
 
     try {
-      // TODO(FOOD_GROCERY_API):
-      // Replace this temporary delay with the Food & Grocery
-      // submit-rating API.
-      //
-      // Send:
-      // orderId
-      // supplierName
-      // overallRating
-      // supplierRating
-      // deliveryRating
-      // selectedTags
-      // comment
-
-      await Future<void>.delayed(
-        const Duration(milliseconds: 800),
+      await _datasource.rateOrder(
+        orderId: orderId,
+        overallRating: state.overallRating,
+        supplierRating: state.supplierRating,
+        deliveryRating: state.deliveryRating,
+        tags: state.selectedTags.toList(),
+        comment: state.comment.trim().isEmpty ? null : state.comment.trim(),
       );
 
       state = state.copyWith(
@@ -140,10 +138,21 @@ class FoodGroceryRatingNotifier extends StateNotifier<FoodGroceryRatingState> {
       );
 
       return true;
-    } catch (_) {
+    } catch (e) {
+      String message = 'Unable to submit your review. Please try again.';
+      if (e is DioException) {
+        if (e.response?.statusCode == 409) {
+          message = 'This order has already been rated.';
+        } else {
+          final data = e.response?.data;
+          if (data is Map && data['message'] != null) {
+            message = data['message'].toString();
+          }
+        }
+      }
       state = state.copyWith(
         isSubmitting: false,
-        errorMessage: 'Unable to submit your review. Please try again.',
+        errorMessage: message,
       );
 
       return false;
@@ -157,5 +166,7 @@ class FoodGroceryRatingNotifier extends StateNotifier<FoodGroceryRatingState> {
 
 final foodGroceryRatingProvider =
     StateNotifierProvider<FoodGroceryRatingNotifier, FoodGroceryRatingState>(
-  (ref) => FoodGroceryRatingNotifier(),
+  (ref) => FoodGroceryRatingNotifier(
+    ref.read(foodGroceryRemoteDatasourceProvider),
+  ),
 );

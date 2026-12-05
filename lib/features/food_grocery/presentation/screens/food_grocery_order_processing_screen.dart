@@ -121,7 +121,7 @@ class _FoodGroceryOrderProcessingScreenState
       return;
     }
 
-    context.pushReplacementNamed(
+    context.goNamed(
       RouteNames.foodGroceryAwaitingSupplier,
     );
   }

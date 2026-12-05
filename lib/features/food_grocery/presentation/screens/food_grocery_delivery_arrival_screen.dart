@@ -1,6 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
@@ -22,54 +23,25 @@ class FoodGroceryDeliveryArrivalScreen extends ConsumerStatefulWidget {
 
 class _FoodGroceryDeliveryArrivalScreenState
     extends ConsumerState<FoodGroceryDeliveryArrivalScreen> {
-  Future<void> _confirmOrderReceived() async {
-    final state = ref.read(
-      foodGroceryDeliveryVerificationProvider,
-    );
+  Timer? _pollTimer;
+  bool _navigatedToCompleted = false;
 
-    if (state.paymentStatus == FoodGroceryDeliveryPaymentStatus.cashDue) {
-      context.pushReplacementNamed(
-        RouteNames.foodGroceryOrderCompleted,
-      );
-
-      return;
-    }
-
-    await ref
-        .read(
-          foodGroceryDeliveryVerificationProvider.notifier,
-        )
-        .confirmOrderReceived();
-
-    if (!mounted) {
-      return;
-    }
-
-    context.pushReplacementNamed(
-      RouteNames.foodGroceryOrderCompleted,
-    );
+  @override
+  void initState() {
+    super.initState();
+    _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted || _navigatedToCompleted) return;
+      final orderId = ref.read(foodGroceryOrderProvider).orderId;
+      if (orderId != null && orderId.isNotEmpty) {
+        ref.read(foodGroceryOrderProvider.notifier).pollOrderStatus(orderId);
+      }
+    });
   }
 
-  void _markTemporaryCashCollected() {
-    ref
-        .read(
-          foodGroceryDeliveryVerificationProvider.notifier,
-        )
-        .markCashCollected();
-
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            'Cash payment marked as collected for UI testing.',
-            style: AppTextStyles.bodyMedium.copyWith(
-              color: Colors.white,
-            ),
-          ),
-          backgroundColor: AppColors.success,
-        ),
-      );
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -77,9 +49,11 @@ class _FoodGroceryDeliveryArrivalScreenState
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     ref.listen<FoodGroceryOrderState>(foodGroceryOrderProvider, (_, next) {
-      if (!mounted) return;
+      if (!mounted || _navigatedToCompleted) return;
       final backendStatus = next.orderData?['status']?.toString().toUpperCase();
       if (backendStatus == 'COMPLETED') {
+        _navigatedToCompleted = true;
+        _pollTimer?.cancel();
         context.pushReplacementNamed(RouteNames.foodGroceryOrderCompleted);
       }
     });
@@ -98,21 +72,21 @@ class _FoodGroceryDeliveryArrivalScreenState
             ? 'Pending'
             : verificationState.orderId);
 
-    final qrData = '''
-GOZOLT FOOD & GROCERY
-Order ID: $orderReference
-Delivery PIN: ${verificationState.verificationCode}
-Delivery Status: Partner Arrived
-'''
-        .trim();
-
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: Column(
-        children: [
-          const FoodGroceryHeader(
-            title: 'Delivery Arrival',
-          ),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          context.goNamed(RouteNames.foodGroceryHome);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: Column(
+          children: [
+            FoodGroceryHeader(
+              title: 'Delivery Arrival',
+              onBackPressed: () => context.goNamed(RouteNames.foodGroceryHome),
+            ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(
@@ -130,13 +104,11 @@ Delivery Status: Partner Arrived
                   isDark: isDark,
                   orderReference: orderReference,
                   verificationCode: verificationState.verificationCode,
-                  qrData: qrData,
                 ),
                 const SizedBox(height: 14),
                 _PaymentStatusCard(
                   isDark: isDark,
                   state: verificationState,
-                  onTemporaryCashCollected: _markTemporaryCashCollected,
                 ),
                 const SizedBox(height: 14),
                 _SafetyNoticeCard(
@@ -147,73 +119,7 @@ Delivery Status: Partner Arrived
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(
-            16,
-            10,
-            16,
-            12,
-          ),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.cardDark : Colors.white,
-            border: Border(
-              top: BorderSide(
-                color: isDark ? AppColors.borderDark : AppColors.borderLight,
-              ),
-            ),
-          ),
-          child: SizedBox(
-            height: 50,
-            child: ElevatedButton(
-              onPressed: verificationState.isConfirming ||
-                      verificationState.isOrderReceived
-                  ? null
-                  : _confirmOrderReceived,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryGold,
-                foregroundColor: AppColors.backgroundDark,
-                disabledBackgroundColor:
-                    isDark ? AppColors.surfaceDark : Colors.grey.shade300,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
-                ),
-              ),
-              child: verificationState.isConfirming
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        color: AppColors.backgroundDark,
-                      ),
-                    )
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          verificationState.isOrderReceived
-                              ? Icons.check_circle_outline_rounded
-                              : Icons.inventory_2_outlined,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          verificationState.isOrderReceived
-                              ? 'ORDER RECEIVED'
-                              : 'CONFIRM ORDER RECEIVED',
-                          style: AppTextStyles.labelLarge.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-          ),
-        ),
-      ),
+    ),
     );
   }
 }
@@ -290,13 +196,11 @@ class _VerificationCard extends StatelessWidget {
     required this.isDark,
     required this.orderReference,
     required this.verificationCode,
-    required this.qrData,
   });
 
   final bool isDark;
   final String orderReference;
   final String verificationCode;
-  final String qrData;
 
   @override
   Widget build(BuildContext context) {
@@ -331,35 +235,8 @@ class _VerificationCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(
-                color: AppColors.primaryGold.withValues(
-                  alpha: 0.45,
-                ),
-              ),
-            ),
-            child: QrImageView(
-              data: qrData,
-              version: QrVersions.auto,
-              size: 160,
-              backgroundColor: Colors.white,
-              eyeStyle: const QrEyeStyle(
-                eyeShape: QrEyeShape.square,
-                color: AppColors.primaryGoldDark,
-              ),
-              dataModuleStyle: const QrDataModuleStyle(
-                dataModuleShape: QrDataModuleShape.square,
-                color: AppColors.backgroundDark,
-              ),
-            ),
-          ),
-          const SizedBox(height: 13),
           Text(
-            'OR SHARE THIS DELIVERY PIN',
+            'SHARE THIS DELIVERY PIN',
             style: AppTextStyles.labelSmall.copyWith(
               color: isDark
                   ? AppColors.textSecondary
@@ -403,7 +280,7 @@ class _VerificationCard extends StatelessWidget {
           ),
           const SizedBox(height: 11),
           Text(
-            'Show the QR code or tell the PIN only after receiving your complete order.',
+            'Share this 4-digit PIN with your delivery partner only after receiving your complete order.',
             textAlign: TextAlign.center,
             style: AppTextStyles.bodySmall.copyWith(
               color: isDark
@@ -422,12 +299,10 @@ class _PaymentStatusCard extends StatelessWidget {
   const _PaymentStatusCard({
     required this.isDark,
     required this.state,
-    required this.onTemporaryCashCollected,
   });
 
   final bool isDark;
   final FoodGroceryDeliveryVerificationState state;
-  final VoidCallback onTemporaryCashCollected;
 
   @override
   Widget build(BuildContext context) {
@@ -489,32 +364,6 @@ class _PaymentStatusCard extends StatelessWidget {
             value: paymentStatus,
             valueColor: statusColor,
           ),
-          if (state.paymentStatus ==
-              FoodGroceryDeliveryPaymentStatus.cashDue) ...[
-            const SizedBox(height: 13),
-            SizedBox(
-              width: double.infinity,
-              height: 42,
-              child: OutlinedButton(
-                onPressed: onTemporaryCashCollected,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primaryGoldDark,
-                  side: const BorderSide(
-                    color: AppColors.primaryGold,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: Text(
-                  'TEST: CASH COLLECTED',
-                  style: AppTextStyles.labelLarge.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );

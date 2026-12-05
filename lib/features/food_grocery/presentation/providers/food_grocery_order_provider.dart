@@ -132,10 +132,15 @@ class FoodGroceryOrderState {
       paymentMethodType == PaymentMethodType.cash ||
       orderData?['paymentMethod']?.toString().toUpperCase() == 'CASH';
 
-  bool get hasActiveOrder =>
-      orderId != null &&
-      status != FoodGroceryOrderStatus.idle &&
-      status != FoodGroceryOrderStatus.failed;
+  bool get hasActiveOrder {
+    if (orderId == null ||
+        status == FoodGroceryOrderStatus.idle ||
+        status == FoodGroceryOrderStatus.failed) {
+      return false;
+    }
+    final backendStatus = orderData?['status']?.toString().toUpperCase();
+    return backendStatus != 'COMPLETED' && backendStatus != 'CANCELLED';
+  }
 
   int get trackingStep => trackingStage.index;
 

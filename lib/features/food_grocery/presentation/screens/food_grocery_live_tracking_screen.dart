@@ -37,6 +37,7 @@ class _FoodGroceryLiveTrackingScreenState
   bool _isRefreshing = false;
   bool _isCancelling = false;
   bool _isLoading = true;
+  bool _navigatedToArrival = false;
   LatLng? _liveDriverLocation;
   final List<StreamSubscription> _subscriptions = [];
   Timer? _pollTimer;
@@ -235,6 +236,10 @@ class _FoodGroceryLiveTrackingScreenState
   }
 
   void _continueToArrival() {
+    if (_navigatedToArrival || !mounted) return;
+    _navigatedToArrival = true;
+    _pollTimer?.cancel();
+
     final order = ref.read(
       foodGroceryOrderProvider,
     );
@@ -244,6 +249,11 @@ class _FoodGroceryLiveTrackingScreenState
     );
 
     final pin = order.orderData?['deliveryPin']?.toString();
+    final backendPaymentMethod =
+        order.orderData?['paymentMethod']?.toString().toUpperCase();
+    final isCash = backendPaymentMethod != null
+        ? backendPaymentMethod == 'CASH'
+        : payment.isCash;
 
     ref
         .read(
@@ -252,11 +262,11 @@ class _FoodGroceryLiveTrackingScreenState
         .initialiseTemporaryDelivery(
           orderId: order.orderId ?? 'Pending',
           amount: order.total,
-          isCash: payment.isCash,
+          isCash: isCash,
           deliveryPin: pin,
         );
 
-    context.pushNamed(
+    context.pushReplacementNamed(
       RouteNames.foodGroceryDeliveryArrival,
     );
   }
@@ -317,6 +327,11 @@ class _FoodGroceryLiveTrackingScreenState
       if (backendStatus == 'COMPLETED') {
         _pollTimer?.cancel();
         context.pushReplacementNamed(RouteNames.foodGroceryOrderCompleted);
+        return;
+      }
+      if (backendStatus == 'ARRIVED_AT_CUSTOMER' ||
+          next.trackingStage == FoodGroceryTrackingStage.arrivedAtCustomer) {
+        _continueToArrival();
         return;
       }
       if (next.orderId != null && !next.isSupplierAccepted) {
@@ -497,14 +512,22 @@ class _FoodGroceryLiveTrackingScreenState
         order.orderData?['driverId'] != null ||
         _partnerAssigned(order.trackingStage);
 
-    return Scaffold(
-      backgroundColor:
-          isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
-      body: Column(
-        children: [
-          FoodGroceryHeader(
-            title: 'Live Order Tracking',
-            deliveryLocation: resolvedAddress != null
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          context.goNamed(RouteNames.foodGroceryHome);
+        }
+      },
+      child: Scaffold(
+        backgroundColor:
+            isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+        body: Column(
+          children: [
+            FoodGroceryHeader(
+              title: 'Live Order Tracking',
+              onBackPressed: () => context.goNamed(RouteNames.foodGroceryHome),
+              deliveryLocation: resolvedAddress != null
                 ? (resolvedAddress.addressLine.isNotEmpty
                     ? resolvedAddress.addressLine
                     : resolvedAddress.fullAddress)
@@ -627,57 +650,23 @@ class _FoodGroceryLiveTrackingScreenState
             children: [
               SizedBox(
                 height: 50,
-                child: order.isArrivingSoon
-                    ? ElevatedButton(
-                        onPressed: _continueToArrival,
-                        style: ElevatedButton.styleFrom(
-                          minimumSize: const Size(
-                            double.infinity,
-                            50,
-                          ),
-                          backgroundColor: AppColors.primaryGold,
-                          foregroundColor: AppColors.backgroundDark,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              15,
-                            ),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              'DELIVERY ARRIVAL',
-                              style: AppTextStyles.labelLarge.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            const Icon(
-                              Icons.arrow_forward_rounded,
-                              size: 20,
-                            ),
-                          ],
-                        ),
-                      )
-                    : OutlinedButton(
-                        onPressed: _isRefreshing ? null : _advanceTracking,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(
-                            double.infinity,
-                            50,
-                          ),
-                          foregroundColor: AppColors.primaryGold,
-                          side: const BorderSide(
-                            color: AppColors.primaryGold,
-                            width: 1.4,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              15,
-                            ),
-                          ),
+                child: OutlinedButton(
+                  onPressed: _isRefreshing ? null : _advanceTracking,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(
+                      double.infinity,
+                      50,
+                    ),
+                    foregroundColor: AppColors.primaryGold,
+                    side: const BorderSide(
+                      color: AppColors.primaryGold,
+                      width: 1.4,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        15,
+                      ),
+                    ),
                         ),
                         child: _isRefreshing
                             ? const SizedBox(
@@ -755,6 +744,7 @@ class _FoodGroceryLiveTrackingScreenState
           ),
         ),
       ),
+    ),
     );
   }
 }

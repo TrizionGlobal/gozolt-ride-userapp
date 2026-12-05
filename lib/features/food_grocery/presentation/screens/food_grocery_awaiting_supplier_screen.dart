@@ -212,6 +212,11 @@ class _FoodGroceryAwaitingSupplierScreenState
 
     return PopScope(
       canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          context.goNamed(RouteNames.foodGroceryHome);
+        }
+      },
       child: Scaffold(
         backgroundColor:
             isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
@@ -219,6 +224,7 @@ class _FoodGroceryAwaitingSupplierScreenState
           children: [
             FoodGroceryHeader(
               title: 'Order Status',
+              onBackPressed: () => context.goNamed(RouteNames.foodGroceryHome),
               deliveryLocation: resolvedAddress != null
                   ? (resolvedAddress.addressLine.isNotEmpty
                       ? resolvedAddress.addressLine

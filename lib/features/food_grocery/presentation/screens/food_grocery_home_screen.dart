@@ -119,9 +119,7 @@ class _FoodGroceryHomeScreenState extends ConsumerState<FoodGroceryHomeScreen> {
                 : 'Set delivery location');
 
     final order = ref.watch(foodGroceryOrderProvider);
-    final hasActiveOrder = order.orderId != null &&
-        order.status != FoodGroceryOrderStatus.idle &&
-        order.status != FoodGroceryOrderStatus.failed;
+    final hasActiveOrder = order.hasActiveOrder;
 
     final backgroundColor =
         isDark ? AppColors.backgroundDark : AppColors.backgroundLight;

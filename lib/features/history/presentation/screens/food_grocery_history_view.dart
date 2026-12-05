@@ -727,6 +727,124 @@ class _FoodGroceryHistoryViewState
                                   ),
                                   Row(
                                     children: [
+                                      if (status == 'COMPLETED' &&
+                                          order['isRated'] != true &&
+                                          order['rating'] == null &&
+                                          orderId.isNotEmpty) ...[
+                                        GestureDetector(
+                                          onTap: () async {
+                                            final displayId =
+                                                order['formattedBookingId']
+                                                        ?.toString() ??
+                                                    order['orderReference']
+                                                        ?.toString() ??
+                                                    orderId;
+                                            final driverMap =
+                                                order['driver'] is Map
+                                                    ? Map<String, dynamic>.from(
+                                                        order['driver'] as Map)
+                                                    : null;
+                                            final driverVehicle = [
+                                              driverMap?['vehicleType']
+                                                      ?.toString()
+                                                      .trim() ??
+                                                  '',
+                                              [
+                                                driverMap?['vehicleMake']
+                                                        ?.toString()
+                                                        .trim() ??
+                                                    '',
+                                                driverMap?['vehicleModel']
+                                                        ?.toString()
+                                                        .trim() ??
+                                                    '',
+                                              ]
+                                                  .where((s) => s.isNotEmpty)
+                                                  .join(' '),
+                                              driverMap?['vehiclePlate']
+                                                      ?.toString()
+                                                      .trim() ??
+                                                  '',
+                                            ]
+                                                .where((s) => s.isNotEmpty)
+                                                .join(' • ');
+                                            final rated =
+                                                await context.pushNamed<bool>(
+                                              RouteNames.foodGroceryRatingReview,
+                                              extra: <String, dynamic>{
+                                                'orderId': orderId,
+                                                'displayOrderId': displayId,
+                                                'supplierName': businessName,
+                                                'supplierImageUrl':
+                                                    business?['imageUrl']
+                                                        ?.toString(),
+                                                'driverName': driverMap?['name']
+                                                    ?.toString(),
+                                                'driverPhotoUrl':
+                                                    driverMap?['avatarUrl']
+                                                            ?.toString() ??
+                                                        driverMap?[
+                                                                'profilePhotoUrl']
+                                                            ?.toString(),
+                                                'driverVehicle': driverVehicle,
+                                                'driverRating':
+                                                    (driverMap?['rating']
+                                                            as num?)
+                                                        ?.toDouble(),
+                                                'isGrocery': isGrocery,
+                                                'fromHistory': true,
+                                              },
+                                            );
+                                            if (rated == true && mounted) {
+                                              ref
+                                                  .read(
+                                                    foodGroceryHistoryProvider
+                                                        .notifier,
+                                                  )
+                                                  .load();
+                                            }
+                                          },
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.primaryGold
+                                                  .withValues(alpha: 0.16),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              border: Border.all(
+                                                color: AppColors.primaryGold
+                                                    .withValues(alpha: 0.5),
+                                              ),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                  Icons.star_rounded,
+                                                  size: 14,
+                                                  color:
+                                                      AppColors.primaryGoldDark,
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  'Give Rating',
+                                                  style: AppTextStyles
+                                                      .labelSmall
+                                                      .copyWith(
+                                                    color: AppColors
+                                                        .primaryGoldDark,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                      ],
                                       Text(
                                         'View Details',
                                         style: AppTextStyles.labelSmall.copyWith(

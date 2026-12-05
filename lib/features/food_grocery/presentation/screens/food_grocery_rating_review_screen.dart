@@ -13,8 +13,29 @@ import '../widgets/food_grocery_header.dart';
 
 class FoodGroceryRatingReviewScreen extends ConsumerStatefulWidget {
   const FoodGroceryRatingReviewScreen({
+    this.orderId,
+    this.displayOrderId,
+    this.supplierName,
+    this.supplierImageUrl,
+    this.driverName,
+    this.driverPhotoUrl,
+    this.driverVehicle,
+    this.driverRating,
+    this.isGrocery,
+    this.fromHistory = false,
     super.key,
   });
+
+  final String? orderId;
+  final String? displayOrderId;
+  final String? supplierName;
+  final String? supplierImageUrl;
+  final String? driverName;
+  final String? driverPhotoUrl;
+  final String? driverVehicle;
+  final double? driverRating;
+  final bool? isGrocery;
+  final bool fromHistory;
 
   @override
   ConsumerState<FoodGroceryRatingReviewScreen> createState() =>
@@ -134,16 +155,26 @@ class _FoodGroceryRatingReviewScreenState
     if (!mounted) return;
 
     ref.read(foodGroceryRatingProvider.notifier).reset();
-    context.goNamed(
-      RouteNames.foodGroceryHome,
-    );
+    if (widget.fromHistory) {
+      context.pop(true);
+    } else {
+      ref.read(foodGroceryOrderProvider.notifier).reset();
+      context.goNamed(
+        RouteNames.foodGroceryHome,
+      );
+    }
   }
 
   void _skipReview() {
     ref.read(foodGroceryRatingProvider.notifier).reset();
-    context.goNamed(
-      RouteNames.foodGroceryHome,
-    );
+    if (widget.fromHistory) {
+      context.pop(false);
+    } else {
+      ref.read(foodGroceryOrderProvider.notifier).reset();
+      context.goNamed(
+        RouteNames.foodGroceryHome,
+      );
+    }
   }
 
   @override
@@ -154,36 +185,94 @@ class _FoodGroceryRatingReviewScreenState
     final order = ref.watch(foodGroceryOrderProvider);
     final rating = ref.watch(foodGroceryRatingProvider);
 
-    final isGrocery = order.businessType?.toUpperCase() == 'STORE' ||
-        order.businessType?.toUpperCase() == 'GROCERY' ||
-        cart.cartType == FoodGroceryCartType.grocery;
+    final backendServiceType =
+        order.orderData?['serviceType']?.toString().toUpperCase() ?? '';
+    final bizType = order.businessType?.toUpperCase() ?? '';
+    final isGrocery = widget.isGrocery ??
+        (backendServiceType.contains('GROCERY') ||
+            bizType == 'STORE' ||
+            bizType.contains('GROCERY') ||
+            bizType.contains('SUPERMARKET') ||
+            cart.cartType == FoodGroceryCartType.grocery);
 
-    final supplierName = order.vendorDisplayName.isNotEmpty
-        ? order.vendorDisplayName
-        : (cart.supplierName ??
-            (isGrocery ? 'Selected grocery store' : 'Selected restaurant'));
+    final supplierName = (widget.supplierName != null &&
+            widget.supplierName!.trim().isNotEmpty)
+        ? widget.supplierName!.trim()
+        : (order.vendorDisplayName.isNotEmpty
+            ? order.vendorDisplayName
+            : (cart.supplierName ??
+                (isGrocery ? 'Selected grocery store' : 'Selected restaurant')));
 
     final supplierType = isGrocery ? 'Grocery store' : 'Restaurant';
 
     final qualityTitle = isGrocery ? 'Product quality' : 'Food quality';
 
-    final orderId = (order.formattedBookingId != null &&
-            order.formattedBookingId!.trim().isNotEmpty)
-        ? order.formattedBookingId!
-        : (order.orderReference != null &&
-                order.orderReference!.trim().isNotEmpty)
-            ? order.orderReference!
-            : (order.orderId ?? 'Pending');
-    final submitOrderId = order.orderId ?? orderId;
+    final displayOrderId = (widget.displayOrderId != null &&
+            widget.displayOrderId!.trim().isNotEmpty)
+        ? widget.displayOrderId!.trim()
+        : ((order.formattedBookingId != null &&
+                order.formattedBookingId!.trim().isNotEmpty)
+            ? order.formattedBookingId!
+            : (order.orderReference != null &&
+                    order.orderReference!.trim().isNotEmpty)
+                ? order.orderReference!
+                : (widget.orderId ?? order.orderId ?? 'Pending'));
+    final submitOrderId = widget.orderId ?? order.orderId ?? displayOrderId;
 
-    return Scaffold(
-      backgroundColor:
-          isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
-      body: Column(
-        children: [
-          const FoodGroceryHeader(
-            title: 'Rating & Review',
-          ),
+    final businessMap = order.orderData?['business'] is Map
+        ? Map<String, dynamic>.from(order.orderData!['business'] as Map)
+        : null;
+    final supplierImageUrl = (widget.supplierImageUrl != null &&
+            widget.supplierImageUrl!.trim().isNotEmpty)
+        ? widget.supplierImageUrl!.trim()
+        : (businessMap?['imageUrl']?.toString().trim() ??
+            order.orderData?['businessImageUrl']?.toString().trim() ??
+            '');
+
+    final driverMap = order.orderData?['driver'] is Map
+        ? Map<String, dynamic>.from(order.orderData!['driver'] as Map)
+        : null;
+    final driverName = (widget.driverName != null &&
+            widget.driverName!.trim().isNotEmpty)
+        ? widget.driverName!.trim()
+        : (driverMap?['name']?.toString().trim() ?? '');
+    final driverPhotoUrl = (widget.driverPhotoUrl != null &&
+            widget.driverPhotoUrl!.trim().isNotEmpty)
+        ? widget.driverPhotoUrl!.trim()
+        : (driverMap?['avatarUrl']?.toString().trim() ??
+            driverMap?['profilePhotoUrl']?.toString().trim() ??
+            '');
+    final driverRating =
+        widget.driverRating ?? (driverMap?['rating'] as num?)?.toDouble();
+    final driverVehicleParts = [
+      driverMap?['vehicleType']?.toString().trim() ?? '',
+      [
+        driverMap?['vehicleMake']?.toString().trim() ?? '',
+        driverMap?['vehicleModel']?.toString().trim() ?? '',
+      ].where((s) => s.isNotEmpty).join(' '),
+      driverMap?['vehiclePlate']?.toString().trim() ?? '',
+    ].where((s) => s.isNotEmpty).toList();
+    final driverVehicle = (widget.driverVehicle != null &&
+            widget.driverVehicle!.trim().isNotEmpty)
+        ? widget.driverVehicle!.trim()
+        : driverVehicleParts.join(' • ');
+
+    return PopScope(
+      canPop: widget.fromHistory,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !widget.fromHistory) {
+          _skipReview();
+        }
+      },
+      child: Scaffold(
+        backgroundColor:
+            isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+        body: Column(
+          children: [
+            FoodGroceryHeader(
+              title: 'Rating & Review',
+              onBackPressed: widget.fromHistory ? null : _skipReview,
+            ),
           Expanded(
             child: SafeArea(
               top: false,
@@ -199,8 +288,20 @@ class _FoodGroceryRatingReviewScreenState
                     isDark: isDark,
                     supplierName: supplierName,
                     supplierType: supplierType,
-                    orderId: submitOrderId,
+                    supplierImageUrl: supplierImageUrl,
+                    isGrocery: isGrocery,
+                    orderId: displayOrderId,
                   ),
+                  if (driverName.isNotEmpty) ...[
+                    const SizedBox(height: 11),
+                    _DriverRatingSummary(
+                      isDark: isDark,
+                      driverName: driverName,
+                      driverPhotoUrl: driverPhotoUrl,
+                      driverVehicle: driverVehicle,
+                      driverRating: driverRating,
+                    ),
+                  ],
                   const SizedBox(height: 13),
                   _RatingSection(
                     isDark: isDark,
@@ -373,6 +474,7 @@ class _FoodGroceryRatingReviewScreenState
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -382,12 +484,16 @@ class _OrderRatingSummary extends StatelessWidget {
     required this.isDark,
     required this.supplierName,
     required this.supplierType,
+    required this.supplierImageUrl,
+    required this.isGrocery,
     required this.orderId,
   });
 
   final bool isDark;
   final String supplierName;
   final String supplierType;
+  final String supplierImageUrl;
+  final bool isGrocery;
   final String orderId;
 
   @override
@@ -403,19 +509,35 @@ class _OrderRatingSummary extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
-            width: 45,
-            height: 45,
-            decoration: BoxDecoration(
-              color: AppColors.primaryGold.withValues(
-                alpha: 0.14,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: AppColors.primaryGold.withValues(alpha: 0.14),
               ),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.receipt_long_outlined,
-              color: AppColors.primaryGoldDark,
-              size: 23,
+              child: supplierImageUrl.isNotEmpty
+                  ? Image.network(
+                      supplierImageUrl,
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Icon(
+                        isGrocery
+                            ? Icons.local_grocery_store_rounded
+                            : Icons.restaurant_rounded,
+                        color: AppColors.primaryGoldDark,
+                        size: 24,
+                      ),
+                    )
+                  : Icon(
+                      isGrocery
+                          ? Icons.local_grocery_store_rounded
+                          : Icons.restaurant_rounded,
+                      color: AppColors.primaryGoldDark,
+                      size: 24,
+                    ),
             ),
           ),
           const SizedBox(width: 11),
@@ -437,6 +559,123 @@ class _OrderRatingSummary extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   '$supplierType • Order $orderId',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: isDark
+                        ? AppColors.textSecondary
+                        : AppColors.textSecondaryLight,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DriverRatingSummary extends StatelessWidget {
+  const _DriverRatingSummary({
+    required this.isDark,
+    required this.driverName,
+    required this.driverPhotoUrl,
+    required this.driverVehicle,
+    required this.driverRating,
+  });
+
+  final bool isDark;
+  final String driverName;
+  final String driverPhotoUrl;
+  final String driverVehicle;
+  final double? driverRating;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.cardDark : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+        ),
+      ),
+      child: Row(
+        children: [
+          ClipOval(
+            child: Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: AppColors.primaryGold.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
+              child: driverPhotoUrl.isNotEmpty
+                  ? Image.network(
+                      driverPhotoUrl,
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.person_rounded,
+                        color: AppColors.primaryGoldDark,
+                        size: 26,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.person_rounded,
+                      color: AppColors.primaryGoldDark,
+                      size: 26,
+                    ),
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        driverName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: isDark
+                              ? AppColors.textPrimary
+                              : AppColors.textPrimaryLight,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (driverRating != null) ...[
+                      const SizedBox(width: 6),
+                      const Icon(
+                        Icons.star_rounded,
+                        size: 15,
+                        color: AppColors.primaryGold,
+                      ),
+                      const SizedBox(width: 2),
+                      Text(
+                        driverRating!.toStringAsFixed(1),
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: isDark
+                              ? AppColors.textPrimary
+                              : AppColors.textPrimaryLight,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  driverVehicle.isNotEmpty
+                      ? 'Delivery Partner • $driverVehicle'
+                      : 'GOZOLT Delivery Partner',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.bodySmall.copyWith(
