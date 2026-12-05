@@ -2116,6 +2116,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               orderId: args?.orderId ?? '',
               partnerName: args?.partnerName ?? 'Delivery Partner',
               partnerPhone: args?.partnerPhone,
+              displayOrderId: args?.displayOrderId,
             ),
             transitionsBuilder: (
               context,

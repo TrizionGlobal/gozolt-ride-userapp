@@ -583,7 +583,8 @@ class _FoodGroceryLiveTrackingScreenState
                       context.pushNamed(
                         RouteNames.foodGroceryDeliveryChat,
                         extra: FoodGroceryDeliveryChatArguments(
-                          orderId: structuredOrderId,
+                          orderId: order.orderId ?? structuredOrderId,
+                          displayOrderId: structuredOrderId,
                           partnerName: driverName ?? 'Delivery Partner',
                           partnerPhone: driverPhone,
                         ),

@@ -146,10 +146,13 @@ class FoodGroceryChatNotifier
       message,
     ];
 
-    datasource.sendMessage(orderId, trimmedText).catchError((_) {
+    if (socketService.isConnected) {
       socketService.sendFoodGroceryChatMessage(orderId, trimmedText);
-      return <String, dynamic>{};
-    });
+    } else {
+      datasource.sendMessage(orderId, trimmedText).catchError((_) {
+        return <String, dynamic>{};
+      });
+    }
   }
 
   void receiveTemporaryPartnerMessage(String text) {
