@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +9,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../../../core/constants/asset_paths.dart';
 import '../../../../core/utils/string_extensions.dart';
+import '../../data/datasources/food_grocery_remote_datasource.dart';
 import '../../data/models/food_grocery_cart.dart';
 import '../providers/food_grocery_cart_provider.dart';
 import '../widgets/food_grocery_header.dart';
@@ -24,6 +27,46 @@ class FoodGroceryCartScreen extends ConsumerStatefulWidget {
 
 class _FoodGroceryCartScreenState extends ConsumerState<FoodGroceryCartScreen> {
   bool _useGoCoins = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_syncLiveDeliveryFee);
+  }
+
+  Future<void> _syncLiveDeliveryFee() async {
+    final cart = ref.read(foodGroceryCartProvider);
+    if (cart.isEmpty) return;
+    try {
+      final config = await ref
+          .read(foodGroceryRemoteDatasourceProvider)
+          .getPricingConfig();
+      if (!mounted) return;
+      final latestCart = ref.read(foodGroceryCartProvider);
+      if (latestCart.isEmpty) return;
+
+      final double updatedFee;
+      if (latestCart.isFreeDelivery) {
+        updatedFee = 0.0;
+      } else {
+        final dist = latestCart.distanceKm ?? 0.0;
+        final computed = double.parse(
+          (dist * config.deliveryFeePerKm).toStringAsFixed(2),
+        );
+        updatedFee = math.max(config.minDeliveryFee, computed);
+      }
+
+      if (updatedFee != latestCart.deliveryFee) {
+        ref.read(foodGroceryCartProvider.notifier).updateCharges(
+              deliveryFee: updatedFee,
+              serviceFee: latestCart.serviceFee,
+              discount: latestCart.discount,
+              distanceKm: latestCart.distanceKm,
+              isFreeDelivery: latestCart.isFreeDelivery,
+            );
+      }
+    } catch (_) {}
+  }
 
   void _showRemoveDialog(FoodGroceryCartItem item) {
     final isDark = Theme.of(context).brightness == Brightness.dark;

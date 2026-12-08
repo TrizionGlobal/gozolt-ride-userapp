@@ -6,6 +6,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/utils/string_extensions.dart';
+import '../../data/datasources/food_grocery_remote_datasource.dart';
 import '../../data/models/grocery_catalogue.dart';
 import '../../data/models/grocery_product_details.dart';
 import '../../data/models/grocery_store.dart';
@@ -149,6 +150,21 @@ class GroceryProductDetailsScreen extends ConsumerWidget {
       return;
     }
 
+    final addr = ref.read(foodGroceryDeliveryProvider).selectedAddress;
+    final liveMaxRadius =
+        ref.read(foodGroceryPricingConfigProvider).valueOrNull?.maxDeliveryRadiusKm;
+    if (!store.isDeliverableTo(
+      addr?.latitude,
+      addr?.longitude,
+      maxDeliveryRadiusKmOverride: liveMaxRadius,
+    )) {
+      _showMessage(
+        context,
+        'This store is outside your delivery area',
+      );
+      return;
+    }
+
     if (!product.isActive ||
         product.stockStatus == GroceryProductStockStatus.outOfStock) {
       _showMessage(
@@ -221,12 +237,25 @@ class GroceryProductDetailsScreen extends ConsumerWidget {
           selectedAddress?.longitude,
         ) ??
         store.distanceKm;
-    final deliveryFee = double.parse((distance * 1.0).toStringAsFixed(2));
+    FoodGroceryPricingConfig? livePricing;
+    try {
+      livePricing = await ref
+          .read(foodGroceryRemoteDatasourceProvider)
+          .getPricingConfig();
+    } catch (_) {}
+
+    final deliveryFee = store.calculateDynamicDeliveryFee(
+      selectedAddress?.latitude,
+      selectedAddress?.longitude,
+      deliveryFeePerKmOverride: livePricing?.deliveryFeePerKm,
+      minDeliveryFeeOverride: livePricing?.minDeliveryFee,
+    );
 
     cartNotifier.updateCharges(
       deliveryFee: deliveryFee,
       serviceFee: 0,
       distanceKm: distance,
+      isFreeDelivery: store.hasFreeDelivery,
     );
 
     ref
@@ -264,7 +293,18 @@ class GroceryProductDetailsScreen extends ConsumerWidget {
             .firstOrNull ??
         _categoryName(product.categoryId);
 
+    final selectedAddress =
+        ref.watch(foodGroceryDeliveryProvider).selectedAddress;
+    final liveMaxRadius =
+        ref.watch(foodGroceryPricingConfigProvider).valueOrNull?.maxDeliveryRadiusKm;
+    final isOutOfRange = !currentStore.isDeliverableTo(
+      selectedAddress?.latitude,
+      selectedAddress?.longitude,
+      maxDeliveryRadiusKmOverride: liveMaxRadius,
+    );
+
     final canAdd = currentStore.isOrderable &&
+        !isOutOfRange &&
         product.isActive &&
         product.stockStatus != GroceryProductStockStatus.outOfStock &&
         state.selectionComplete;
@@ -306,6 +346,13 @@ class GroceryProductDetailsScreen extends ConsumerWidget {
                   const SizedBox(height: 12),
                   _ProductWarning(
                     text: 'This store is no longer accepting orders.',
+                    isDark: isDark,
+                  ),
+                ] else if (isOutOfRange) ...[
+                  const SizedBox(height: 12),
+                  _ProductWarning(
+                    text:
+                        'Outside delivery area. This store is too far from your selected delivery address.',
                     isDark: isDark,
                   ),
                 ],

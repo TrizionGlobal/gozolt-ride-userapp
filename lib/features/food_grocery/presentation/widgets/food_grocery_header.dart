@@ -10,12 +10,14 @@ class FoodGroceryHeader extends StatelessWidget {
     super.key,
     required this.title,
     this.deliveryLocation,
+    this.onTapLocation,
     this.onChangeLocation,
     this.onBackPressed,
   });
 
   final String title;
   final String? deliveryLocation;
+  final VoidCallback? onTapLocation;
   final VoidCallback? onChangeLocation;
   final VoidCallback? onBackPressed;
 
@@ -103,71 +105,92 @@ class FoodGroceryHeader extends StatelessWidget {
               ),
               if (_showDeliveryLocation) ...[
                 const SizedBox(height: 14),
-                InkWell(
-                  onTap: onChangeLocation,
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.88),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: AppColors.backgroundDark.withValues(
-                          alpha: 0.08,
-                        ),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.88),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: AppColors.backgroundDark.withValues(
+                        alpha: 0.08,
                       ),
                     ),
-                    child: Row(
-                      children: [
-                        const ContainerIcon(),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          onTap: onTapLocation ?? onChangeLocation,
+                          borderRadius: BorderRadius.circular(10),
+                          child: Row(
                             children: [
-                              Text(
-                                'DELIVER TO',
-                                style: AppTextStyles.labelSmall.copyWith(
-                                  color: AppColors.textSecondaryLight,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 0.7,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                deliveryLocation!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.bodySmall.copyWith(
-                                  color: AppColors.textPrimaryLight,
-                                  fontWeight: FontWeight.w600,
+                              const ContainerIcon(),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'DELIVER TO',
+                                      style: AppTextStyles.labelSmall.copyWith(
+                                        color: AppColors.textSecondaryLight,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: 0.7,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      deliveryLocation!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTextStyles.bodySmall.copyWith(
+                                        color: AppColors.textPrimaryLight,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        if (onChangeLocation != null) ...[
-                          const SizedBox(width: 8),
-                          Text(
-                            'Change',
-                            style: AppTextStyles.labelSmall.copyWith(
-                              color: AppColors.primaryGoldDark,
-                              fontWeight: FontWeight.w700,
+                      ),
+                      if (onChangeLocation != null) ...[
+                        const SizedBox(width: 8),
+                        InkWell(
+                          onTap: onChangeLocation,
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Change',
+                                  style: AppTextStyles.labelSmall.copyWith(
+                                    color: AppColors.primaryGoldDark,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(width: 3),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 18,
+                                  color: AppColors.primaryGoldDark,
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 3),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            size: 18,
-                            color: AppColors.primaryGoldDark,
-                          ),
-                        ],
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ],

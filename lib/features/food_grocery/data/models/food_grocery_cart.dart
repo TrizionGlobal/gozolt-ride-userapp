@@ -117,6 +117,7 @@ class FoodGroceryCartState {
     this.serviceFee = 0,
     this.discount = 0,
     this.distanceKm,
+    this.isFreeDelivery = false,
   });
 
   final List<FoodGroceryCartItem> items;
@@ -124,6 +125,7 @@ class FoodGroceryCartState {
   final double serviceFee;
   final double discount;
   final double? distanceKm;
+  final bool isFreeDelivery;
 
   bool get isEmpty => items.isEmpty;
 
@@ -170,6 +172,7 @@ class FoodGroceryCartState {
     double? serviceFee,
     double? discount,
     double? distanceKm,
+    bool? isFreeDelivery,
   }) {
     return FoodGroceryCartState(
       items: items ?? this.items,
@@ -177,6 +180,7 @@ class FoodGroceryCartState {
       serviceFee: serviceFee ?? this.serviceFee,
       discount: discount ?? this.discount,
       distanceKm: distanceKm ?? this.distanceKm,
+      isFreeDelivery: isFreeDelivery ?? this.isFreeDelivery,
     );
   }
 }

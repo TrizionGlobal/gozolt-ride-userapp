@@ -1738,9 +1738,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/food-grocery/delivery-address',
         name: RouteNames.foodGroceryDeliveryAddress,
         pageBuilder: (context, state) {
+          final isLocationOnly =
+              state.uri.queryParameters['mode'] == 'change_location' ||
+                  state.extra == true;
           return CustomTransitionPage<void>(
             key: state.pageKey,
-            child: const FoodGroceryDeliveryAddressScreen(),
+            child: FoodGroceryDeliveryAddressScreen(
+              isLocationOnly: isLocationOnly,
+            ),
             transitionsBuilder: (
               context,
               animation,

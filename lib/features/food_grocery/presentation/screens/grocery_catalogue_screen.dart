@@ -170,6 +170,20 @@ class _GroceryCatalogueScreenState
       return;
     }
 
+    final addr = ref.read(foodGroceryDeliveryProvider).selectedAddress;
+    final liveMaxRadius =
+        ref.read(foodGroceryPricingConfigProvider).valueOrNull?.maxDeliveryRadiusKm;
+    if (!currentStore.isDeliverableTo(
+      addr?.latitude,
+      addr?.longitude,
+      maxDeliveryRadiusKmOverride: liveMaxRadius,
+    )) {
+      _showMessage(
+        'This store is outside your delivery area',
+      );
+      return;
+    }
+
     if (product.stockStatus == GroceryProductStockStatus.outOfStock) {
       _showMessage(
         '${product.name} is currently out of stock',
@@ -230,12 +244,25 @@ class _GroceryCatalogueScreenState
           selectedAddress?.longitude,
         ) ??
         currentStore.distanceKm;
-    final deliveryFee = double.parse((distance * 1.0).toStringAsFixed(2));
+    FoodGroceryPricingConfig? livePricing;
+    try {
+      livePricing = await ref
+          .read(foodGroceryRemoteDatasourceProvider)
+          .getPricingConfig();
+    } catch (_) {}
+
+    final deliveryFee = currentStore.calculateDynamicDeliveryFee(
+      selectedAddress?.latitude,
+      selectedAddress?.longitude,
+      deliveryFeePerKmOverride: livePricing?.deliveryFeePerKm,
+      minDeliveryFeeOverride: livePricing?.minDeliveryFee,
+    );
 
     cartNotifier.updateCharges(
       deliveryFee: deliveryFee,
       serviceFee: 0,
       distanceKm: distance,
+      isFreeDelivery: currentStore.hasFreeDelivery,
     );
 
     ref
@@ -382,6 +409,13 @@ class _GroceryCatalogueScreenState
     final userLat = deliveryState.selectedAddress?.latitude;
     final userLng = deliveryState.selectedAddress?.longitude;
     final currentStore = catalogueState.store ?? widget.store;
+    final liveMaxRadius =
+        ref.watch(foodGroceryPricingConfigProvider).valueOrNull?.maxDeliveryRadiusKm;
+    final isOutOfRange = !currentStore.isDeliverableTo(
+      userLat,
+      userLng,
+      maxDeliveryRadiusKmOverride: liveMaxRadius,
+    );
     final dynamicDistance = currentStore.dynamicDistanceText(userLat, userLng);
 
     return Scaffold(
@@ -446,10 +480,11 @@ class _GroceryCatalogueScreenState
                         }
                       },
                     ),
-                    if (!currentStore.isOrderable) ...[
+                    if (!currentStore.isOrderable || isOutOfRange) ...[
                       const SizedBox(height: 12),
                       _StoreUnavailableNotice(
                         isDark: isDark,
+                        isOutOfRange: isOutOfRange && currentStore.isOrderable,
                       ),
                     ],
                     if (currentStore.offerText != null) ...[
@@ -461,9 +496,10 @@ class _GroceryCatalogueScreenState
                       ),
                     ],
                     const SizedBox(height: 14),
-                  ] else if (!currentStore.isOrderable) ...[
+                  ] else if (!currentStore.isOrderable || isOutOfRange) ...[
                     _StoreUnavailableNotice(
                       isDark: isDark,
+                      isOutOfRange: isOutOfRange && currentStore.isOrderable,
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -649,7 +685,8 @@ class _GroceryCatalogueScreenState
                               cartState,
                               product.id,
                             ),
-                            storeOrderable: currentStore.isOrderable,
+                            storeOrderable:
+                                currentStore.isOrderable && !isOutOfRange,
                             isDark: isDark,
                             onTap: () {
                               _openProductDetails(
@@ -888,11 +925,6 @@ class _StoreOverviewCard extends StatelessWidget {
                         value: distanceText!,
                         isDark: isDark,
                       ),
-                    _StoreDetailItem(
-                      icon: Icons.shopping_bag_outlined,
-                      value: store.minimumOrderText,
-                      isDark: isDark,
-                    ),
                   ],
                 ),
               ],
@@ -1559,9 +1591,11 @@ class _CatalogueBadge extends StatelessWidget {
 class _StoreUnavailableNotice extends StatelessWidget {
   const _StoreUnavailableNotice({
     required this.isDark,
+    this.isOutOfRange = false,
   });
 
   final bool isDark;
+  final bool isOutOfRange;
 
   @override
   Widget build(BuildContext context) {
@@ -1581,7 +1615,9 @@ class _StoreUnavailableNotice extends StatelessWidget {
           const SizedBox(width: 9),
           Expanded(
             child: Text(
-              'This store is no longer accepting orders.',
+              isOutOfRange
+                  ? 'Outside delivery area. This store is too far from your selected delivery address.'
+                  : 'This store is no longer accepting orders.',
               style: AppTextStyles.bodySmall.copyWith(
                 color:
                     isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,

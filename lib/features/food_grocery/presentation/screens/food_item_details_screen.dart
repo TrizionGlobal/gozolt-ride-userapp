@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../../../core/utils/string_extensions.dart';
+import '../../data/datasources/food_grocery_remote_datasource.dart';
 import '../../data/models/food_item_customization.dart';
 import '../../data/models/food_restaurant.dart';
 import '../../data/models/restaurant_menu.dart';
@@ -235,6 +236,20 @@ class _FoodItemDetailsScreenState extends ConsumerState<FoodItemDetailsScreen> {
       return;
     }
 
+    final addr = ref.read(foodGroceryDeliveryProvider).selectedAddress;
+    final liveMaxRadius =
+        ref.read(foodGroceryPricingConfigProvider).valueOrNull?.maxDeliveryRadiusKm;
+    if (!widget.restaurant.isDeliverableTo(
+      addr?.latitude,
+      addr?.longitude,
+      maxDeliveryRadiusKmOverride: liveMaxRadius,
+    )) {
+      _showMessage(
+        'This restaurant is outside your delivery area',
+      );
+      return;
+    }
+
     if (!widget.item.isAvailable) {
       _showMessage(
         'This food item is currently unavailable',
@@ -374,12 +389,25 @@ class _FoodItemDetailsScreenState extends ConsumerState<FoodItemDetailsScreen> {
           selectedAddress?.longitude,
         ) ??
         widget.restaurant.distanceKm;
-    final deliveryFee = double.parse((distance * 1.0).toStringAsFixed(2));
+    FoodGroceryPricingConfig? livePricing;
+    try {
+      livePricing = await ref
+          .read(foodGroceryRemoteDatasourceProvider)
+          .getPricingConfig();
+    } catch (_) {}
+
+    final deliveryFee = widget.restaurant.calculateDynamicDeliveryFee(
+      selectedAddress?.latitude,
+      selectedAddress?.longitude,
+      deliveryFeePerKmOverride: livePricing?.deliveryFeePerKm,
+      minDeliveryFeeOverride: livePricing?.minDeliveryFee,
+    );
 
     cartNotifier.updateCharges(
       deliveryFee: deliveryFee,
       serviceFee: 0,
       distanceKm: distance,
+      isFreeDelivery: widget.restaurant.hasFreeDelivery,
     );
 
     if (!mounted) return;
@@ -397,7 +425,18 @@ class _FoodItemDetailsScreenState extends ConsumerState<FoodItemDetailsScreen> {
       foodItemCustomizationProvider(widget.item),
     );
 
+    final selectedAddress =
+        ref.watch(foodGroceryDeliveryProvider).selectedAddress;
+    final liveMaxRadius =
+        ref.watch(foodGroceryPricingConfigProvider).valueOrNull?.maxDeliveryRadiusKm;
+    final isOutOfRange = !widget.restaurant.isDeliverableTo(
+      selectedAddress?.latitude,
+      selectedAddress?.longitude,
+      maxDeliveryRadiusKmOverride: liveMaxRadius,
+    );
+
     final canAddToCart = widget.restaurant.isOrderable &&
+        !isOutOfRange &&
         widget.item.isAvailable &&
         customizationState.requiredSelectionsComplete;
 
@@ -435,13 +474,21 @@ class _FoodItemDetailsScreenState extends ConsumerState<FoodItemDetailsScreen> {
                   _AvailabilityNotice(
                     text: 'This restaurant is no longer accepting orders.',
                     isDark: isDark,
+                  )
+                else if (isOutOfRange)
+                  _AvailabilityNotice(
+                    text:
+                        'Outside delivery area. This restaurant is too far from your selected delivery address.',
+                    isDark: isDark,
                   ),
                 if (!widget.item.isAvailable)
                   _AvailabilityNotice(
                     text: 'This item is currently sold out.',
                     isDark: isDark,
                   ),
-                if (!widget.restaurant.isOrderable || !widget.item.isAvailable)
+                if (!widget.restaurant.isOrderable ||
+                    isOutOfRange ||
+                    !widget.item.isAvailable)
                   const SizedBox(height: 14),
                 ...sortedGroups
                     .where((group) => group.options.any((o) => o.isAvailable))

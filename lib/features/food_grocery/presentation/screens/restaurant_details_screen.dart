@@ -6,6 +6,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../../../core/utils/string_extensions.dart';
 import '../../../../core/router/route_names.dart';
+import '../../data/datasources/food_grocery_remote_datasource.dart';
 import '../../data/models/food_restaurant.dart';
 import '../../data/models/restaurant_menu.dart';
 import '../providers/restaurant_menu_provider.dart';
@@ -226,6 +227,20 @@ class _RestaurantDetailsScreenState
       return;
     }
 
+    final addr = ref.read(foodGroceryDeliveryProvider).selectedAddress;
+    final liveMaxRadius =
+        ref.read(foodGroceryPricingConfigProvider).valueOrNull?.maxDeliveryRadiusKm;
+    if (!widget.restaurant.isDeliverableTo(
+      addr?.latitude,
+      addr?.longitude,
+      maxDeliveryRadiusKmOverride: liveMaxRadius,
+    )) {
+      _showMessage(
+        'This restaurant is outside your delivery area',
+      );
+      return;
+    }
+
     if (!item.isAvailable) {
       _showMessage(
         'This item is currently unavailable',
@@ -281,13 +296,19 @@ class _RestaurantDetailsScreenState
           selectedAddress?.longitude,
         ) ??
         widget.restaurant.distanceKm;
-    // €1.00 per km delivery fee based on real distance
-    final deliveryFee = double.parse((distance * 1.0).toStringAsFixed(2));
+    final livePricing = ref.read(foodGroceryPricingConfigProvider).valueOrNull;
+    final deliveryFee = widget.restaurant.calculateDynamicDeliveryFee(
+      selectedAddress?.latitude,
+      selectedAddress?.longitude,
+      deliveryFeePerKmOverride: livePricing?.deliveryFeePerKm,
+      minDeliveryFeeOverride: livePricing?.minDeliveryFee,
+    );
 
     notifier.updateCharges(
       deliveryFee: deliveryFee,
       serviceFee: 0,
       distanceKm: distance,
+      isFreeDelivery: widget.restaurant.hasFreeDelivery,
     );
   }
 
@@ -297,6 +318,20 @@ class _RestaurantDetailsScreenState
     if (!widget.restaurant.isOrderable) {
       _showMessage(
         'This restaurant is currently not accepting orders',
+      );
+      return;
+    }
+
+    final addr = ref.read(foodGroceryDeliveryProvider).selectedAddress;
+    final liveMaxRadius =
+        ref.read(foodGroceryPricingConfigProvider).valueOrNull?.maxDeliveryRadiusKm;
+    if (!widget.restaurant.isDeliverableTo(
+      addr?.latitude,
+      addr?.longitude,
+      maxDeliveryRadiusKmOverride: liveMaxRadius,
+    )) {
+      _showMessage(
+        'This restaurant is outside your delivery area',
       );
       return;
     }
@@ -467,11 +502,6 @@ class _RestaurantDetailsScreenState
                 ),
                 const SizedBox(height: 16),
                 _OfferConditionRow(
-                  icon: Icons.shopping_bag_outlined,
-                  text: 'Minimum food order: €25.00',
-                  isDark: isDark,
-                ),
-                _OfferConditionRow(
                   icon: Icons.restaurant_menu_rounded,
                   text: 'Applies to eligible menu items',
                   isDark: isDark,
@@ -566,10 +596,9 @@ class _RestaurantDetailsScreenState
                     isDark: isDark,
                   ),
                   _InformationRow(
-                    icon: Icons.shopping_bag_outlined,
-                    label: 'Order',
-                    value:
-                        '${widget.restaurant.estimatedDeliveryTime} • ${widget.restaurant.minimumOrderText}',
+                    icon: Icons.schedule_rounded,
+                    label: 'Estimated delivery',
+                    value: widget.restaurant.estimatedDeliveryTime,
                     isDark: isDark,
                   ),
                   _InformationRow(
@@ -649,6 +678,13 @@ class _RestaurantDetailsScreenState
     final userLat = deliveryState.selectedAddress?.latitude;
     final userLng = deliveryState.selectedAddress?.longitude;
     final currentRestaurant = menuState.restaurant ?? widget.restaurant;
+    final liveMaxRadius =
+        ref.watch(foodGroceryPricingConfigProvider).valueOrNull?.maxDeliveryRadiusKm;
+    final isOutOfRange = !currentRestaurant.isDeliverableTo(
+      userLat,
+      userLng,
+      maxDeliveryRadiusKmOverride: liveMaxRadius,
+    );
     final dynamicDistance = currentRestaurant.dynamicDistanceText(userLat, userLng);
 
     return Scaffold(
@@ -692,11 +728,12 @@ class _RestaurantDetailsScreenState
                     },
                     onInformationPressed: _showRestaurantInformation,
                   ),
-                  if (!currentRestaurant.isOrderable) ...[
+                  if (!currentRestaurant.isOrderable || isOutOfRange) ...[
                     const SizedBox(height: 12),
                     _UnavailableNotice(
                       restaurant: currentRestaurant,
                       isDark: isDark,
+                      isOutOfRange: isOutOfRange,
                     ),
                   ],
                   if (currentRestaurant.offerText != null) ...[
@@ -707,12 +744,6 @@ class _RestaurantDetailsScreenState
                       onTap: _showOfferDetails,
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  _MinimumOrderCard(
-                    minimumOrder: widget.restaurant.minimumOrder,
-                    currentSubtotal: menuState.cartSubtotal,
-                    isDark: isDark,
-                  ),
                   const SizedBox(height: 18),
                   Text(
                     'Menu',
@@ -849,7 +880,8 @@ class _RestaurantDetailsScreenState
                               item,
                               cart,
                             ),
-                            restaurantOrderable: widget.restaurant.isOrderable,
+                            restaurantOrderable:
+                                currentRestaurant.isOrderable && !isOutOfRange,
                             isDark: isDark,
                             onTap: () {
                               _selectMenuItem(item);
@@ -1114,11 +1146,6 @@ class _RestaurantOverviewCard extends StatelessWidget {
                         value: distanceText!,
                         isDark: isDark,
                       ),
-                    _OverviewDetail(
-                      icon: Icons.shopping_bag_outlined,
-                      value: restaurant.minimumOrderText,
-                      isDark: isDark,
-                    ),
                   ],
                 ),
               ],
@@ -1235,64 +1262,6 @@ class _RestaurantOfferCard extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _MinimumOrderCard extends StatelessWidget {
-  const _MinimumOrderCard({
-    required this.minimumOrder,
-    required this.currentSubtotal,
-    required this.isDark,
-  });
-
-  final double minimumOrder;
-  final double currentSubtotal;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final remainingAmount = minimumOrder - currentSubtotal;
-
-    final reachedMinimum = remainingAmount <= 0;
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.cardDark : AppColors.cardLight,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? AppColors.borderDark : AppColors.borderLight,
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            reachedMinimum
-                ? Icons.check_circle_rounded
-                : Icons.shopping_bag_outlined,
-            size: 20,
-            color:
-                reachedMinimum ? AppColors.success : AppColors.primaryGoldDark,
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              reachedMinimum
-                  ? 'Minimum food order reached'
-                  : currentSubtotal <= 0
-                      ? 'Minimum food order: €${minimumOrder.toStringAsFixed(2)}'
-                      : 'Add €${remainingAmount.toStringAsFixed(2)} more to reach the minimum order',
-              style: AppTextStyles.bodySmall.copyWith(
-                color: isDark
-                    ? AppColors.textSecondary
-                    : AppColors.textSecondaryLight,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1767,13 +1736,19 @@ class _UnavailableNotice extends StatelessWidget {
   const _UnavailableNotice({
     required this.restaurant,
     required this.isDark,
+    this.isOutOfRange = false,
   });
 
   final FoodRestaurant restaurant;
   final bool isDark;
+  final bool isOutOfRange;
 
   @override
   Widget build(BuildContext context) {
+    final message = !restaurant.isOrderable
+        ? '${restaurant.statusText}. This restaurant is currently not accepting orders.'
+        : 'Outside delivery area. This restaurant is too far from your selected delivery address.';
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1793,7 +1768,7 @@ class _UnavailableNotice extends StatelessWidget {
           const SizedBox(width: 9),
           Expanded(
             child: Text(
-              '${restaurant.statusText}. This restaurant is currently not accepting orders.',
+              message,
               style: AppTextStyles.bodySmall.copyWith(
                 color:
                     isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,

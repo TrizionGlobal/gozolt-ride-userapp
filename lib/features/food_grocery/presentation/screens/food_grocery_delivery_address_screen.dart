@@ -12,6 +12,7 @@ import '../../data/models/food_grocery_delivery_address.dart';
 import '../providers/food_grocery_cart_provider.dart';
 import '../providers/food_grocery_delivery_provider.dart';
 import '../widgets/food_grocery_header.dart';
+import 'food_grocery_map_location_picker_screen.dart';
 
 /// Opens the Add / Edit delivery address modal sheet, pre-filling street,
 /// locality, and coordinates from the accessed GPS location (without
@@ -20,8 +21,9 @@ Future<void> showFoodGroceryAddressFormSheet(
   BuildContext context,
   WidgetRef ref, {
   FoodGroceryDeliveryAddress? address,
+  FoodGroceryDeliveryAddress? prefilledLocation,
 }) async {
-  final currentLoc =
+  final currentLoc = prefilledLocation ??
       ref.read(foodGroceryDeliveryProvider).currentLocationAddress;
 
   final result = await showModalBottomSheet<FoodGroceryDeliveryAddress>(
@@ -54,8 +56,11 @@ Future<void> showFoodGroceryAddressFormSheet(
 
 class FoodGroceryDeliveryAddressScreen extends ConsumerStatefulWidget {
   const FoodGroceryDeliveryAddressScreen({
+    this.isLocationOnly = false,
     super.key,
   });
+
+  final bool isLocationOnly;
 
   @override
   ConsumerState<FoodGroceryDeliveryAddressScreen> createState() =>
@@ -199,7 +204,7 @@ class _FoodGroceryDeliveryAddressScreenState
       foodGroceryDeliveryProvider,
     );
     final cart = ref.watch(foodGroceryCartProvider);
-    final isFromCart = cart.items.isNotEmpty;
+    final isFromCart = !widget.isLocationOnly && cart.items.isNotEmpty;
 
     return Scaffold(
       backgroundColor:
@@ -239,8 +244,27 @@ class _FoodGroceryDeliveryAddressScreenState
                         ),
                       ),
                       TextButton.icon(
-                        onPressed: () {
-                          _showAddressForm();
+                        onPressed: () async {
+                          final selected = ref
+                              .read(foodGroceryDeliveryProvider)
+                              .selectedAddress;
+                          final picked = await Navigator.of(context)
+                              .push<FoodGroceryDeliveryAddress>(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  FoodGroceryMapLocationPickerScreen(
+                                initialLatitude: selected?.latitude,
+                                initialLongitude: selected?.longitude,
+                              ),
+                            ),
+                          );
+                          if (picked != null && context.mounted) {
+                            await showFoodGroceryAddressFormSheet(
+                              context,
+                              ref,
+                              prefilledLocation: picked,
+                            );
+                          }
                         },
                         icon: const Icon(
                           Icons.add_rounded,
@@ -334,99 +358,102 @@ class _FoodGroceryDeliveryAddressScreenState
                         );
                       },
                     ),
-                  const SizedBox(height: 8),
-                  _SectionCard(
-                    isDark: isDark,
-                    title: 'Delivery Instructions',
-                    icon: Icons.notes_rounded,
-                    child: TextField(
-                      controller: _deliveryInstructionsController,
-                      maxLines: 3,
-                      maxLength: 180,
-                      onChanged: (value) {
-                        ref
-                            .read(
-                              foodGroceryDeliveryProvider.notifier,
-                            )
-                            .updateDeliveryInstructions(
-                              value,
-                            );
-                      },
-                      style: AppTextStyles.bodyMedium.copyWith(
-                        color: isDark
-                            ? AppColors.textPrimary
-                            : AppColors.textPrimaryLight,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: 'Example: Ring the bell or call when outside',
-                        hintStyle: AppTextStyles.bodySmall.copyWith(
-                          color: isDark
-                              ? AppColors.textSecondary
-                              : AppColors.textSecondaryLight,
-                        ),
-                        filled: true,
-                        fillColor: isDark
-                            ? AppColors.backgroundDark
-                            : AppColors.backgroundLight,
-                        contentPadding: const EdgeInsets.all(13),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(
-                            color: isDark
-                                ? AppColors.borderDark
-                                : AppColors.borderLight,
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: AppColors.primaryGold,
-                            width: 1.4,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _SectionCard(
-                    isDark: isDark,
-                    title: 'Delivery Preference',
-                    icon: Icons.door_front_door_outlined,
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: SwitchListTile.adaptive(
-                        value: deliveryState.leaveAtDoor,
+                  if (isFromCart) ...[
+                    const SizedBox(height: 8),
+                    _SectionCard(
+                      isDark: isDark,
+                      title: 'Delivery Instructions',
+                      icon: Icons.notes_rounded,
+                      child: TextField(
+                        controller: _deliveryInstructionsController,
+                        maxLines: 3,
+                        maxLength: 180,
                         onChanged: (value) {
                           ref
                               .read(
                                 foodGroceryDeliveryProvider.notifier,
                               )
-                              .setLeaveAtDoor(value);
+                              .updateDeliveryInstructions(
+                                value,
+                              );
                         },
-                        contentPadding: EdgeInsets.zero,
-                        activeTrackColor: AppColors.primaryGold,
-                        title: Text(
-                          'Leave at the door',
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            color: isDark
-                                ? AppColors.textPrimary
-                                : AppColors.textPrimaryLight,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: isDark
+                              ? AppColors.textPrimary
+                              : AppColors.textPrimaryLight,
                         ),
-                        subtitle: Text(
-                          'The delivery partner will leave '
-                          'the order safely at your door.',
-                          style: AppTextStyles.bodySmall.copyWith(
+                        decoration: InputDecoration(
+                          hintText:
+                              'Example: Ring the bell or call when outside',
+                          hintStyle: AppTextStyles.bodySmall.copyWith(
                             color: isDark
                                 ? AppColors.textSecondary
                                 : AppColors.textSecondaryLight,
-                            height: 1.35,
+                          ),
+                          filled: true,
+                          fillColor: isDark
+                              ? AppColors.backgroundDark
+                              : AppColors.backgroundLight,
+                          contentPadding: const EdgeInsets.all(13),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(
+                              color: isDark
+                                  ? AppColors.borderDark
+                                  : AppColors.borderLight,
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: AppColors.primaryGold,
+                              width: 1.4,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 12),
+                    _SectionCard(
+                      isDark: isDark,
+                      title: 'Delivery Preference',
+                      icon: Icons.door_front_door_outlined,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: SwitchListTile.adaptive(
+                          value: deliveryState.leaveAtDoor,
+                          onChanged: (value) {
+                            ref
+                                .read(
+                                  foodGroceryDeliveryProvider.notifier,
+                                )
+                                .setLeaveAtDoor(value);
+                          },
+                          contentPadding: EdgeInsets.zero,
+                          activeTrackColor: AppColors.primaryGold,
+                          title: Text(
+                            'Leave at the door',
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: isDark
+                                  ? AppColors.textPrimary
+                                  : AppColors.textPrimaryLight,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'The delivery partner will leave '
+                            'the order safely at your door.',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: isDark
+                                  ? AppColors.textSecondary
+                                  : AppColors.textSecondaryLight,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

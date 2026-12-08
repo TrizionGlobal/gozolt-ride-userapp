@@ -162,12 +162,14 @@ class FoodGroceryCartNotifier extends StateNotifier<FoodGroceryCartState> {
     required double serviceFee,
     double discount = 0,
     double? distanceKm,
+    bool? isFreeDelivery,
   }) {
     state = state.copyWith(
       deliveryFee: deliveryFee,
       serviceFee: serviceFee,
       discount: discount,
       distanceKm: distanceKm,
+      isFreeDelivery: isFreeDelivery,
     );
   }
 

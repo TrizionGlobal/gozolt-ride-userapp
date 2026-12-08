@@ -25,6 +25,9 @@ class FoodRestaurant {
     required this.hasVegetarianOptions,
     this.minimumOrder = 15.0,
     this.preparationTime = '15–20 min',
+    this.deliveryFeePerKm = 1.0,
+    this.minDeliveryFee = 1.0,
+    this.maxDeliveryRadiusKm = 10.0,
     this.deliveryInstructions,
     this.address,
     this.latitude,
@@ -50,6 +53,9 @@ class FoodRestaurant {
   final bool hasVegetarianOptions;
   final double minimumOrder;
   final String preparationTime;
+  final double deliveryFeePerKm;
+  final double minDeliveryFee;
+  final double maxDeliveryRadiusKm;
   final String? deliveryInstructions;
   final String? address;
   final double? latitude;
@@ -190,9 +196,6 @@ class FoodRestaurant {
   String get cuisineText => cuisines.join(' • ');
 
   String get formattedRatingText {
-    if (ratingCount > 0) {
-      return '${rating.toStringAsFixed(1)} ($ratingCount)';
-    }
     if (rating > 0) {
       return rating.toStringAsFixed(1);
     }
@@ -220,6 +223,30 @@ class FoodRestaurant {
     final d = calculateDistanceTo(userLat, userLng);
     if (d == null) return null;
     return '${d.toStringAsFixed(1)} km';
+  }
+
+  bool isDeliverableTo(
+    double? userLat,
+    double? userLng, {
+    double? maxDeliveryRadiusKmOverride,
+  }) {
+    final d = calculateDistanceTo(userLat, userLng);
+    if (d == null) return true;
+    return d <= (maxDeliveryRadiusKmOverride ?? maxDeliveryRadiusKm);
+  }
+
+  double calculateDynamicDeliveryFee(
+    double? userLat,
+    double? userLng, {
+    double? deliveryFeePerKmOverride,
+    double? minDeliveryFeeOverride,
+  }) {
+    if (hasFreeDelivery) return 0.0;
+    final ratePerKm = deliveryFeePerKmOverride ?? deliveryFeePerKm;
+    final minFee = minDeliveryFeeOverride ?? minDeliveryFee;
+    final rawDist = calculateDistanceTo(userLat, userLng) ?? distanceKm;
+    final computed = double.parse((rawDist * ratePerKm).toStringAsFixed(2));
+    return math.max(minFee, computed);
   }
 
   String get deliveryFeeText {

@@ -1,6 +1,6 @@
 abstract final class ApiConstants {
   // ── Base URL ───────────────────────────────────────────
-  static const bool useLocal = false;
+  static const bool useLocal = true;
 
   static const String baseUrl = useLocal 
       ? 'http://127.0.0.1:4000/v1' 
@@ -134,6 +134,7 @@ abstract final class ApiConstants {
 
   // ── Food & Grocery ────────────────────────────────────────
   static const String foodGroceryHome = '/food-grocery/home';
+  static const String foodGroceryPricingConfig = '/food-grocery/pricing-config';
   static const String foodGroceryRestaurants = '/food-grocery/restaurants';
   static String foodGroceryRestaurantMenu(String id) => '/food-grocery/restaurants/$id/menu';
   static const String foodGroceryStores = '/food-grocery/stores';

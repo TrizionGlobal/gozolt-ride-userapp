@@ -17,6 +17,39 @@ final foodGroceryRemoteDatasourceProvider =
   return FoodGroceryRemoteDatasource(dio);
 });
 
+class FoodGroceryPricingConfig {
+  const FoodGroceryPricingConfig({
+    required this.deliveryFeePerKm,
+    required this.minDeliveryFee,
+    required this.maxDeliveryRadiusKm,
+  });
+
+  final double deliveryFeePerKm;
+  final double minDeliveryFee;
+  final double maxDeliveryRadiusKm;
+}
+
+class PaginatedBusinessResponse<T> {
+  const PaginatedBusinessResponse({
+    required this.items,
+    required this.page,
+    required this.limit,
+    required this.total,
+    required this.hasMore,
+  });
+
+  final List<T> items;
+  final int page;
+  final int limit;
+  final int total;
+  final bool hasMore;
+}
+
+final foodGroceryPricingConfigProvider =
+    FutureProvider.autoDispose<FoodGroceryPricingConfig>((ref) {
+  return ref.read(foodGroceryRemoteDatasourceProvider).getPricingConfig();
+});
+
 class FoodGroceryMenuResponse {
   const FoodGroceryMenuResponse({
     required this.restaurant,
@@ -179,6 +212,9 @@ class FoodGroceryRemoteDatasource {
       hasVegetarianOptions: json['hasVegetarianOptions'] == true,
       minimumOrder: _toDouble(json['minimumOrder'], 15.0),
       preparationTime: json['preparationTime']?.toString() ?? '15–20 min',
+      deliveryFeePerKm: _toDouble(json['deliveryFeePerKm'], 1.0),
+      minDeliveryFee: _toDouble(json['minDeliveryFee'], 1.0),
+      maxDeliveryRadiusKm: _toDouble(json['maxDeliveryRadiusKm'], 10.0),
       deliveryInstructions: json['deliveryInstructions']?.toString(),
       address: json['address']?.toString(),
       latitude: json['latitude'] != null ? _toDouble(json['latitude']) : null,
@@ -210,6 +246,9 @@ class FoodGroceryRemoteDatasource {
       isFavourite: json['isFavourite'] == true,
       matchingProductNames: matchingRaw.map((e) => e.toString()).toList(),
       preparationTime: json['preparationTime']?.toString() ?? '15–20 min',
+      deliveryFeePerKm: _toDouble(json['deliveryFeePerKm'], 1.0),
+      minDeliveryFee: _toDouble(json['minDeliveryFee'], 1.0),
+      maxDeliveryRadiusKm: _toDouble(json['maxDeliveryRadiusKm'], 10.0),
       latitude: json['latitude'] != null ? _toDouble(json['latitude']) : null,
       longitude: json['longitude'] != null ? _toDouble(json['longitude']) : null,
       imageUrl: json['imageUrl']?.toString(),
@@ -233,6 +272,16 @@ class FoodGroceryRemoteDatasource {
       latitude: json['latitude'] != null ? _toDouble(json['latitude']) : null,
       longitude: json['longitude'] != null ? _toDouble(json['longitude']) : null,
       isDefault: json['isDefault'] == true,
+    );
+  }
+
+  Future<FoodGroceryPricingConfig> getPricingConfig() async {
+    final res = await _dio.get(ApiConstants.foodGroceryPricingConfig);
+    final data = _unwrap(res.data) as Map<String, dynamic>;
+    return FoodGroceryPricingConfig(
+      deliveryFeePerKm: _toDouble(data['deliveryFeePerKm'], 1.0),
+      minDeliveryFee: _toDouble(data['minDeliveryFee'], 1.0),
+      maxDeliveryRadiusKm: _toDouble(data['maxDeliveryRadiusKm'], 10.0),
     );
   }
 
@@ -273,7 +322,7 @@ class FoodGroceryRemoteDatasource {
     );
   }
 
-  Future<List<FoodRestaurant>> getRestaurants({
+  Future<PaginatedBusinessResponse<FoodRestaurant>> getRestaurantsPaginated({
     String? search,
     String? category,
     String? sort,
@@ -285,6 +334,8 @@ class FoodGroceryRemoteDatasource {
     bool? vegetarian,
     bool? openNow,
     int? maxMinutes,
+    int page = 1,
+    int limit = 15,
   }) async {
     final res = await _dio.get(
       ApiConstants.foodGroceryRestaurants,
@@ -300,12 +351,67 @@ class FoodGroceryRemoteDatasource {
         if (vegetarian == true) 'vegetarian': 'true',
         if (openNow == true) 'openNow': 'true',
         if (maxMinutes != null) 'maxMinutes': maxMinutes,
+        'page': page,
+        'limit': limit,
       },
     );
-    final data = _unwrap(res.data) as List<dynamic>;
-    return data
+    final unwrapped = _unwrap(res.data);
+    if (unwrapped is Map<String, dynamic> && unwrapped['items'] is List) {
+      final rawItems = unwrapped['items'] as List<dynamic>;
+      final parsed = rawItems
+          .map((e) => parseRestaurant(Map<String, dynamic>.from(e as Map)))
+          .toList();
+      return PaginatedBusinessResponse<FoodRestaurant>(
+        items: parsed,
+        page: _toInt(unwrapped['page'], page),
+        limit: _toInt(unwrapped['limit'], limit),
+        total: _toInt(unwrapped['total'], parsed.length),
+        hasMore: unwrapped['hasMore'] == true,
+      );
+    }
+    final data = unwrapped as List<dynamic>;
+    final parsed = data
         .map((e) => parseRestaurant(Map<String, dynamic>.from(e as Map)))
         .toList();
+    return PaginatedBusinessResponse<FoodRestaurant>(
+      items: parsed,
+      page: 1,
+      limit: parsed.length,
+      total: parsed.length,
+      hasMore: false,
+    );
+  }
+
+  Future<List<FoodRestaurant>> getRestaurants({
+    String? search,
+    String? category,
+    String? sort,
+    double? lat,
+    double? lng,
+    double? minRating,
+    bool? freeDelivery,
+    bool? hasOffers,
+    bool? vegetarian,
+    bool? openNow,
+    int? maxMinutes,
+    int limit = 15,
+  }) async {
+    final res = await getRestaurantsPaginated(
+      search: search,
+      category: category,
+      sort: sort,
+      lat: lat,
+      lng: lng,
+      minRating: minRating,
+      freeDelivery: freeDelivery,
+      hasOffers: hasOffers,
+      vegetarian: vegetarian,
+      openNow: openNow,
+      maxMinutes: maxMinutes,
+      page: 1,
+      limit: limit,
+    );
+    return res.items;
   }
 
   Future<FoodGroceryMenuResponse> getRestaurantMenu(
@@ -410,7 +516,7 @@ class FoodGroceryRemoteDatasource {
     );
   }
 
-  Future<List<GroceryStore>> getStores({
+  Future<PaginatedBusinessResponse<GroceryStore>> getStoresPaginated({
     String? search,
     String? category,
     String? sort,
@@ -422,6 +528,8 @@ class FoodGroceryRemoteDatasource {
     bool? openNow,
     int? maxMinutes,
     double? maxMinimumOrder,
+    int page = 1,
+    int limit = 15,
   }) async {
     final res = await _dio.get(
       ApiConstants.foodGroceryStores,
@@ -437,12 +545,67 @@ class FoodGroceryRemoteDatasource {
         if (openNow == true) 'openNow': 'true',
         if (maxMinutes != null) 'maxMinutes': maxMinutes,
         if (maxMinimumOrder != null) 'maxMinimumOrder': maxMinimumOrder,
+        'page': page,
+        'limit': limit,
       },
     );
-    final data = _unwrap(res.data) as List<dynamic>;
-    return data
+    final unwrapped = _unwrap(res.data);
+    if (unwrapped is Map<String, dynamic> && unwrapped['items'] is List) {
+      final rawItems = unwrapped['items'] as List<dynamic>;
+      final parsed = rawItems
+          .map((e) => parseGroceryStore(Map<String, dynamic>.from(e as Map)))
+          .toList();
+      return PaginatedBusinessResponse<GroceryStore>(
+        items: parsed,
+        page: _toInt(unwrapped['page'], page),
+        limit: _toInt(unwrapped['limit'], limit),
+        total: _toInt(unwrapped['total'], parsed.length),
+        hasMore: unwrapped['hasMore'] == true,
+      );
+    }
+    final data = unwrapped as List<dynamic>;
+    final parsed = data
         .map((e) => parseGroceryStore(Map<String, dynamic>.from(e as Map)))
         .toList();
+    return PaginatedBusinessResponse<GroceryStore>(
+      items: parsed,
+      page: 1,
+      limit: parsed.length,
+      total: parsed.length,
+      hasMore: false,
+    );
+  }
+
+  Future<List<GroceryStore>> getStores({
+    String? search,
+    String? category,
+    String? sort,
+    double? lat,
+    double? lng,
+    double? minRating,
+    bool? freeDelivery,
+    bool? hasOffers,
+    bool? openNow,
+    int? maxMinutes,
+    double? maxMinimumOrder,
+    int limit = 15,
+  }) async {
+    final res = await getStoresPaginated(
+      search: search,
+      category: category,
+      sort: sort,
+      lat: lat,
+      lng: lng,
+      minRating: minRating,
+      freeDelivery: freeDelivery,
+      hasOffers: hasOffers,
+      openNow: openNow,
+      maxMinutes: maxMinutes,
+      maxMinimumOrder: maxMinimumOrder,
+      page: 1,
+      limit: limit,
+    );
+    return res.items;
   }
 
   Future<FoodGroceryCatalogueResponse> getStoreCatalogue(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../../../core/router/route_names.dart';
+import '../../data/datasources/food_grocery_remote_datasource.dart';
 import '../../data/models/grocery_store.dart';
 import '../providers/food_grocery_delivery_provider.dart';
 import '../providers/grocery_store_list_provider.dart';
@@ -31,6 +34,8 @@ class GroceryStoreListingScreen extends ConsumerStatefulWidget {
 class _GroceryStoreListingScreenState
     extends ConsumerState<GroceryStoreListingScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+  Timer? _searchDebounce;
 
   String _selectedCategory = 'All';
   String _searchQuery = '';
@@ -45,7 +50,37 @@ class _GroceryStoreListingScreenState
   bool _underTwentyMinimum = false;
 
   @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent - 250) {
+      ref.read(groceryStoreListProvider.notifier).loadMoreStores();
+    }
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() {
+      _searchQuery = value;
+    });
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      ref
+          .read(groceryStoreListProvider.notifier)
+          .refreshStores(search: _searchQuery);
+    });
+  }
+
+  @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -94,8 +129,6 @@ class _GroceryStoreListingScreenState
 
     switch (_sortOption) {
       case GroceryStoreSortOption.recommended:
-        break;
-
       case GroceryStoreSortOption.nearest:
         result.sort(
           (first, second) {
@@ -145,7 +178,10 @@ class _GroceryStoreListingScreenState
   }
 
   void _changeLocation() {
-    context.pushNamed(RouteNames.foodGroceryDeliveryAddress);
+    context.pushNamed(
+      RouteNames.foodGroceryDeliveryAddress,
+      queryParameters: const {'mode': 'change_location'},
+    );
   }
 
   void _selectStore(GroceryStore store) {
@@ -173,6 +209,8 @@ class _GroceryStoreListingScreenState
       _underThirtyMinutes = false;
       _underTwentyMinimum = false;
     });
+    _searchDebounce?.cancel();
+    ref.read(groceryStoreListProvider.notifier).refreshStores(search: '');
   }
 
   @override
@@ -192,6 +230,21 @@ class _GroceryStoreListingScreenState
 
     final visibleStores = _visibleStores(stores, userLat, userLng);
 
+    final isLoading = ref.watch(groceryStoreListLoadingProvider);
+    final isLoadingMore = ref.watch(groceryStoreListLoadingMoreProvider);
+    final totalCount = ref.watch(groceryStoreListTotalProvider);
+    final error = ref.watch(groceryStoreListErrorProvider);
+    final liveMaxRadius = ref
+        .watch(foodGroceryPricingConfigProvider)
+        .valueOrNull
+        ?.maxDeliveryRadiusKm;
+    final showEmptyOrStatus = (isLoading && stores.isEmpty) ||
+        (error != null && stores.isEmpty) ||
+        visibleStores.isEmpty;
+    final itemCount = showEmptyOrStatus
+        ? 2
+        : 1 + visibleStores.length + (isLoadingMore ? 1 : 0);
+
     return Scaffold(
       backgroundColor:
           isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
@@ -204,13 +257,14 @@ class _GroceryStoreListingScreenState
             child: RefreshIndicator(
               color: AppColors.primaryGoldDark,
               onRefresh: () async {
-                ref
+                await ref
                     .read(
                       groceryStoreListProvider.notifier,
                     )
-                    .refreshStores();
+                    .refreshStores(search: _searchQuery);
               },
-              child: ListView(
+              child: ListView.builder(
+                controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(
                   16,
@@ -218,141 +272,165 @@ class _GroceryStoreListingScreenState
                   16,
                   28,
                 ),
-                children: [
-                  _GrocerySearchField(
-                    controller: _searchController,
-                    isDark: isDark,
-                    onChanged: (value) {
-                      setState(() {
-                        _searchQuery = value;
-                      });
-                    },
-                    onClear: () {
-                      _searchController.clear();
+                itemCount: itemCount,
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    final displayCount = _searchQuery.trim().isEmpty &&
+                            totalCount > visibleStores.length
+                        ? totalCount
+                        : visibleStores.length;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _GrocerySearchField(
+                          controller: _searchController,
+                          isDark: isDark,
+                          onChanged: _onSearchChanged,
+                          onClear: () {
+                            _searchController.clear();
+                            _onSearchChanged('');
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '$displayCount grocery stores',
+                                style: AppTextStyles.titleSmall.copyWith(
+                                  color: isDark
+                                      ? AppColors.textPrimary
+                                      : AppColors.textPrimaryLight,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Flexible(
+                              child: Text(
+                                'Delivering to $deliveryLocation',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.end,
+                                style: AppTextStyles.labelSmall.copyWith(
+                                  color: isDark
+                                      ? AppColors.textSecondary
+                                      : AppColors.textSecondaryLight,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                      ],
+                    );
+                  }
 
-                      setState(() {
-                        _searchQuery = '';
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${visibleStores.length} grocery stores',
-                          style: AppTextStyles.titleSmall.copyWith(
-                            color: isDark
-                                ? AppColors.textPrimary
-                                : AppColors.textPrimaryLight,
-                            fontWeight: FontWeight.w600,
+                  if (showEmptyOrStatus) {
+                    if (isLoading && stores.isEmpty) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 48),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.primaryGoldDark,
                           ),
                         ),
-                      ),
-                      Flexible(
-                        child: Text(
-                          'Delivering to $deliveryLocation',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: AppTextStyles.labelSmall.copyWith(
-                            color: isDark
-                                ? AppColors.textSecondary
-                                : AppColors.textSecondaryLight,
+                      );
+                    }
+                    if (error != null && stores.isEmpty) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 36,
+                          horizontal: 16,
+                        ),
+                        child: Center(
+                          child: Column(
+                            children: [
+                              const Icon(
+                                Icons.error_outline_rounded,
+                                size: 48,
+                                color: AppColors.error,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                error,
+                                textAlign: TextAlign.center,
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  color: isDark
+                                      ? AppColors.textSecondary
+                                      : AppColors.textSecondaryLight,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              ElevatedButton.icon(
+                                onPressed: () {
+                                  ref
+                                      .read(groceryStoreListProvider.notifier)
+                                      .refreshStores(search: _searchQuery);
+                                },
+                                icon: const Icon(Icons.refresh_rounded),
+                                label: const Text('Retry'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primaryGoldDark,
+                                  foregroundColor: AppColors.backgroundDark,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  if (ref.watch(groceryStoreListLoadingProvider) && stores.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 48),
+                      );
+                    }
+                    return _GroceryEmptyState(
+                      isDark: isDark,
+                      hasSearch: _searchQuery.trim().isNotEmpty,
+                      onClear: _clearSearchAndFilters,
+                      onChangeLocation: _changeLocation,
+                    );
+                  }
+
+                  final itemIndex = index - 1;
+                  if (itemIndex >= visibleStores.length) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
                       child: Center(
                         child: CircularProgressIndicator(
                           color: AppColors.primaryGoldDark,
                         ),
                       ),
-                    )
-                  else if (ref.watch(groceryStoreListErrorProvider) != null &&
-                      stores.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 36,
-                        horizontal: 16,
-                      ),
-                      child: Center(
-                        child: Column(
-                          children: [
-                            const Icon(
-                              Icons.error_outline_rounded,
-                              size: 48,
-                              color: AppColors.error,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              ref.watch(groceryStoreListErrorProvider)!,
-                              textAlign: TextAlign.center,
-                              style: AppTextStyles.bodyMedium.copyWith(
-                                color: isDark
-                                    ? AppColors.textSecondary
-                                    : AppColors.textSecondaryLight,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            ElevatedButton.icon(
-                              onPressed: () {
-                                ref
-                                    .read(groceryStoreListProvider.notifier)
-                                    .refreshStores();
-                              },
-                              icon: const Icon(Icons.refresh_rounded),
-                              label: const Text('Retry'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primaryGoldDark,
-                                foregroundColor: AppColors.backgroundDark,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  else if (visibleStores.isEmpty)
-                    _GroceryEmptyState(
-                      isDark: isDark,
-                      hasSearch: _searchQuery.trim().isNotEmpty,
-                      onClear: _clearSearchAndFilters,
-                      onChangeLocation: _changeLocation,
-                    )
-                  else
-                    ...visibleStores.map(
-                      (store) => Padding(
-                        padding: const EdgeInsets.only(
-                          bottom: 12,
-                        ),
-                        child: _GroceryStoreCard(
-                          store: store,
-                          isDark: isDark,
-                          distanceText: store.dynamicDistanceText(
-                            userLat,
-                            userLng,
-                          ),
-                          onTap: () {
-                            _selectStore(store);
-                          },
-                          onFavouritePressed: () {
-                            ref
-                                .read(
-                                  groceryStoreListProvider.notifier,
-                                )
-                                .toggleFavourite(
-                                  store.id,
-                                );
-                          },
-                        ),
-                      ),
+                    );
+                  }
+
+                  final store = visibleStores[itemIndex];
+                  return Padding(
+                    padding: const EdgeInsets.only(
+                      bottom: 12,
                     ),
-                ],
+                    child: _GroceryStoreCard(
+                      store: store,
+                      isDark: isDark,
+                      isOutOfRange: !store.isDeliverableTo(
+                        userLat,
+                        userLng,
+                        maxDeliveryRadiusKmOverride: liveMaxRadius,
+                      ),
+                      distanceText: store.dynamicDistanceText(
+                        userLat,
+                        userLng,
+                      ),
+                      onTap: () {
+                        _selectStore(store);
+                      },
+                      onFavouritePressed: () {
+                        ref
+                            .read(
+                              groceryStoreListProvider.notifier,
+                            )
+                            .toggleFavourite(
+                              store.id,
+                            );
+                      },
+                    ),
+                  );
+                },
               ),
             ),
           ),
@@ -434,6 +512,7 @@ class _GroceryStoreCard extends StatelessWidget {
     required this.isDark,
     required this.onTap,
     required this.onFavouritePressed,
+    this.isOutOfRange = false,
     this.distanceText,
   });
 
@@ -441,6 +520,7 @@ class _GroceryStoreCard extends StatelessWidget {
   final bool isDark;
   final VoidCallback onTap;
   final VoidCallback onFavouritePressed;
+  final bool isOutOfRange;
   final String? distanceText;
 
   Color get _statusColor {
@@ -463,7 +543,7 @@ class _GroceryStoreCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Opacity(
-      opacity: store.isOrderable ? 1 : 0.67,
+      opacity: (store.isOrderable && !isOutOfRange) ? 1 : 0.67,
       child: Material(
         color: isDark ? AppColors.cardDark : AppColors.cardLight,
         borderRadius: BorderRadius.circular(16),
@@ -505,8 +585,12 @@ class _GroceryStoreCard extends StatelessWidget {
                       left: 10,
                       bottom: 10,
                       child: _StoreBadge(
-                        text: store.statusText,
-                        color: _statusColor,
+                        text: (store.isOrderable && isOutOfRange)
+                            ? 'Outside delivery area'
+                            : store.statusText,
+                        color: (store.isOrderable && isOutOfRange)
+                            ? AppColors.error
+                            : _statusColor,
                         textColor: Colors.white,
                       ),
                     ),
@@ -579,36 +663,19 @@ class _GroceryStoreCard extends StatelessWidget {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.shopping_bag_outlined,
-                            size: 16,
-                            color: AppColors.primaryGoldDark,
-                          ),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              store.minimumOrderText,
-                              style: AppTextStyles.bodySmall.copyWith(
-                                color: isDark
-                                    ? AppColors.textSecondary
-                                    : AppColors.textSecondaryLight,
-                                fontWeight: FontWeight.w600,
-                              ),
+                      if (store.offerText != null) ...[
+                        const SizedBox(height: 10),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: _StoreBadge(
+                            text: store.offerText!,
+                            color: AppColors.primaryGold.withValues(
+                              alpha: 0.17,
                             ),
+                            textColor: AppColors.primaryGoldDark,
                           ),
-                          if (store.offerText != null)
-                            _StoreBadge(
-                              text: store.offerText!,
-                              color: AppColors.primaryGold.withValues(
-                                alpha: 0.17,
-                              ),
-                              textColor: AppColors.primaryGoldDark,
-                            ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

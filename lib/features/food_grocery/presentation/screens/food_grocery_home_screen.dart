@@ -10,12 +10,14 @@ import '../providers/food_grocery_delivery_provider.dart';
 import '../providers/food_grocery_order_provider.dart';
 import '../providers/restaurant_list_provider.dart';
 import '../providers/grocery_store_list_provider.dart';
+import '../../data/datasources/food_grocery_remote_datasource.dart';
 import '../../data/models/food_grocery_delivery_address.dart';
 import '../../data/models/food_restaurant.dart';
 import '../../data/models/grocery_store.dart';
 import '../widgets/food_grocery_header.dart';
 import '../widgets/smart_product_image.dart';
 import 'food_grocery_delivery_address_screen.dart';
+import 'food_grocery_map_location_picker_screen.dart';
 
 class FoodGroceryHomeScreen extends ConsumerStatefulWidget {
   const FoodGroceryHomeScreen({super.key});
@@ -72,7 +74,29 @@ class _FoodGroceryHomeScreenState extends ConsumerState<FoodGroceryHomeScreen> {
   }
 
   void _changeLocation() {
-    context.pushNamed(RouteNames.foodGroceryDeliveryAddress);
+    context.pushNamed(
+      RouteNames.foodGroceryDeliveryAddress,
+      queryParameters: const {'mode': 'change_location'},
+    );
+  }
+
+  Future<void> _pickLocationOnMap() async {
+    final selected = ref.read(foodGroceryDeliveryProvider).selectedAddress;
+    final picked =
+        await Navigator.of(context).push<FoodGroceryDeliveryAddress>(
+      MaterialPageRoute(
+        builder: (_) => FoodGroceryMapLocationPickerScreen(
+          initialLatitude: selected?.latitude,
+          initialLongitude: selected?.longitude,
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    await showFoodGroceryAddressFormSheet(
+      context,
+      ref,
+      prefilledLocation: picked,
+    );
   }
 
   void _openFood() {
@@ -145,6 +169,7 @@ class _FoodGroceryHomeScreenState extends ConsumerState<FoodGroceryHomeScreen> {
             FoodGroceryHeader(
               title: 'Food & Groceries',
               deliveryLocation: deliveryLocation,
+              onTapLocation: _pickLocationOnMap,
               onChangeLocation: _changeLocation,
               onBackPressed: handleBack,
             ),
@@ -205,68 +230,6 @@ class _FoodGroceryHomeScreenState extends ConsumerState<FoodGroceryHomeScreen> {
                       onTrackOrder: _openTracking,
                     ),
                   ],
-                  const SizedBox(height: 20),
-                  _SectionHeading(
-                    title: 'Offers for you',
-                    subtitle: 'Save more on your next order',
-                    isDark: isDark,
-                    actionText: 'View all',
-                    onActionPressed: () {
-                      _showTemporaryMessage(
-                        'All Food & Grocery offers will open here',
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 126,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        _OfferCard(
-                          title: '20% OFF',
-                          subtitle: 'Selected restaurants',
-                          icon: Icons.restaurant_menu_rounded,
-                          startColor: AppColors.primaryGoldDark,
-                          endColor: AppColors.primaryGold,
-                          textColor: AppColors.backgroundDark,
-                          onTap: () {
-                            _showTemporaryMessage(
-                              'Restaurant offer selected',
-                            );
-                          },
-                        ),
-                        const SizedBox(width: 12),
-                        _OfferCard(
-                          title: 'Free delivery',
-                          subtitle: 'On selected grocery stores',
-                          icon: Icons.delivery_dining_rounded,
-                          startColor: const Color(0xFF134E5E),
-                          endColor: const Color(0xFF71B280),
-                          textColor: Colors.white,
-                          onTap: () {
-                            _showTemporaryMessage(
-                              'Free-delivery offer selected',
-                            );
-                          },
-                        ),
-                        const SizedBox(width: 12),
-                        _OfferCard(
-                          title: 'Use GO Coins',
-                          subtitle: 'Save on eligible orders',
-                          icon: Icons.toll_rounded,
-                          startColor: const Color(0xFF313860),
-                          endColor: const Color(0xFF5863A8),
-                          textColor: Colors.white,
-                          onTap: () {
-                            _showTemporaryMessage(
-                              'GO Coins offer selected',
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
                   const SizedBox(height: 20),
                   _SectionHeading(
                     title: 'Recommended near you',
@@ -374,25 +337,48 @@ class _FoodGroceryHomeScreenState extends ConsumerState<FoodGroceryHomeScreen> {
                         );
                       }
 
+                      final deliveryState =
+                          ref.watch(foodGroceryDeliveryProvider);
+                      final userLat =
+                          deliveryState.selectedAddress?.latitude;
+                      final userLng =
+                          deliveryState.selectedAddress?.longitude;
+                      final nearbyRestaurants = [...restaurants]..sort(
+                          (a, b) {
+                            final d1 =
+                                a.calculateDistanceTo(userLat, userLng) ??
+                                    a.distanceKm;
+                            final d2 =
+                                b.calculateDistanceTo(userLat, userLng) ??
+                                    b.distanceKm;
+                            return d1.compareTo(d2);
+                          },
+                        );
+                      final recommendedRestaurants =
+                          nearbyRestaurants.take(10).toList();
+
                       return SizedBox(
                         height: 206,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
-                          itemCount: restaurants.length,
+                          itemCount: recommendedRestaurants.length,
                           separatorBuilder: (context, index) =>
                               const SizedBox(width: 12),
                           itemBuilder: (context, index) {
-                            final restaurant = restaurants[index];
+                            final restaurant = recommendedRestaurants[index];
                             final categoryText = restaurant.cuisines.isNotEmpty
                                 ? '${restaurant.cuisines.take(2).map((c) => c.toTitleCase()).join(', ')} • Food'
                                 : 'Food & Dining';
                             final isClosed = !restaurant.isOrderable;
-                            final deliveryState =
-                                ref.watch(foodGroceryDeliveryProvider);
-                            final userLat =
-                                deliveryState.selectedAddress?.latitude;
-                            final userLng =
-                                deliveryState.selectedAddress?.longitude;
+                            final liveMaxRadius = ref
+                                .watch(foodGroceryPricingConfigProvider)
+                                .valueOrNull
+                                ?.maxDeliveryRadiusKm;
+                            final isOutOfRange = !restaurant.isDeliverableTo(
+                              userLat,
+                              userLng,
+                              maxDeliveryRadiusKmOverride: liveMaxRadius,
+                            );
 
                             return _SupplierCard(
                               name: restaurant.name.toTitleCase(),
@@ -411,13 +397,12 @@ class _FoodGroceryHomeScreenState extends ConsumerState<FoodGroceryHomeScreen> {
                                   ? AppColors.error
                                   : AppColors.success,
                               isClosed: isClosed,
+                              isOutOfRange: isOutOfRange,
                               preparationTime: restaurant.preparationTime,
                               distance: restaurant.dynamicDistanceText(
                                 userLat,
                                 userLng,
                               ),
-                              minimumOrder:
-                                  '€${restaurant.minimumOrder.toStringAsFixed(2)}',
                               onTap: () {
                                 context.pushNamed(
                                   RouteNames.foodGroceryRestaurantDetails,
@@ -538,25 +523,47 @@ class _FoodGroceryHomeScreenState extends ConsumerState<FoodGroceryHomeScreen> {
                         );
                       }
 
+                      final deliveryState =
+                          ref.watch(foodGroceryDeliveryProvider);
+                      final userLat =
+                          deliveryState.selectedAddress?.latitude;
+                      final userLng =
+                          deliveryState.selectedAddress?.longitude;
+                      final nearbyStores = [...stores]..sort(
+                          (a, b) {
+                            final d1 =
+                                a.calculateDistanceTo(userLat, userLng) ??
+                                    a.distanceKm;
+                            final d2 =
+                                b.calculateDistanceTo(userLat, userLng) ??
+                                    b.distanceKm;
+                            return d1.compareTo(d2);
+                          },
+                        );
+                      final recommendedStores = nearbyStores.take(10).toList();
+
                       return SizedBox(
                         height: 206,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
-                          itemCount: stores.length,
+                          itemCount: recommendedStores.length,
                           separatorBuilder: (context, index) =>
                               const SizedBox(width: 12),
                           itemBuilder: (context, index) {
-                            final store = stores[index];
+                            final store = recommendedStores[index];
                             final categoryText = store.categoryText.isNotEmpty
                                 ? store.categoryText
                                 : 'Groceries & Essentials';
                             final isClosed = !store.isOrderable;
-                            final deliveryState =
-                                ref.watch(foodGroceryDeliveryProvider);
-                            final userLat =
-                                deliveryState.selectedAddress?.latitude;
-                            final userLng =
-                                deliveryState.selectedAddress?.longitude;
+                            final liveMaxRadius = ref
+                                .watch(foodGroceryPricingConfigProvider)
+                                .valueOrNull
+                                ?.maxDeliveryRadiusKm;
+                            final isOutOfRange = !store.isDeliverableTo(
+                              userLat,
+                              userLng,
+                              maxDeliveryRadiusKmOverride: liveMaxRadius,
+                            );
 
                             return _SupplierCard(
                               name: store.name.toTitleCase(),
@@ -576,14 +583,12 @@ class _FoodGroceryHomeScreenState extends ConsumerState<FoodGroceryHomeScreen> {
                                   ? AppColors.error
                                   : AppColors.success,
                               isClosed: isClosed,
+                              isOutOfRange: isOutOfRange,
                               preparationTime: store.preparationTime,
                               distance: store.dynamicDistanceText(
                                 userLat,
                                 userLng,
                               ),
-                              minimumOrder: store.minimumOrder > 0
-                                  ? '€${store.minimumOrder.toStringAsFixed(2)}'
-                                  : null,
                               onTap: () {
                                 context.pushNamed(
                                   RouteNames.foodGroceryCatalogue,
@@ -893,82 +898,6 @@ class _ActiveOrderCard extends StatelessWidget {
   }
 }
 
-class _OfferCard extends StatelessWidget {
-  const _OfferCard({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.startColor,
-    required this.endColor,
-    required this.textColor,
-    required this.onTap,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final Color startColor;
-  final Color endColor;
-  final Color textColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          width: 230,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [startColor, endColor],
-            ),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTextStyles.titleMedium.copyWith(
-                        color: textColor,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: textColor.withValues(alpha: 0.82),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                icon,
-                size: 36,
-                color: textColor.withValues(alpha: 0.90),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _SupplierCard extends StatelessWidget {
   const _SupplierCard({
     required this.name,
@@ -982,9 +911,9 @@ class _SupplierCard extends StatelessWidget {
     this.statusText,
     this.statusColor,
     this.isClosed = false,
+    this.isOutOfRange = false,
     this.preparationTime,
     this.distance,
-    this.minimumOrder,
   });
 
   final String name;
@@ -998,14 +927,21 @@ class _SupplierCard extends StatelessWidget {
   final String? statusText;
   final Color? statusColor;
   final bool isClosed;
+  final bool isOutOfRange;
   final String? preparationTime;
   final String? distance;
-  final String? minimumOrder;
 
   @override
   Widget build(BuildContext context) {
+    final badgeText = isClosed
+        ? statusText
+        : (isOutOfRange ? 'Outside delivery area' : null);
+    final badgeColor = isClosed
+        ? (statusColor ?? AppColors.error)
+        : AppColors.error;
+
     return Opacity(
-      opacity: isClosed ? 0.75 : 1.0,
+      opacity: (isClosed || isOutOfRange) ? 0.75 : 1.0,
       child: Material(
         color: isDark ? AppColors.cardDark : AppColors.cardLight,
         borderRadius: BorderRadius.circular(16),
@@ -1033,7 +969,7 @@ class _SupplierCard extends StatelessWidget {
                       fallbackIcon: icon,
                       borderRadius: 10,
                     ),
-                    if (statusText != null && isClosed)
+                    if (badgeText != null)
                       Positioned(
                         left: 6,
                         top: 6,
@@ -1043,11 +979,11 @@ class _SupplierCard extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: statusColor ?? AppColors.error,
+                            color: badgeColor,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            statusText!,
+                            badgeText,
                             style: AppTextStyles.labelSmall.copyWith(
                               color: Colors.white,
                               fontWeight: FontWeight.w700,
@@ -1147,29 +1083,6 @@ class _SupplierCard extends StatelessWidget {
                     ],
                   ],
                 ),
-                if (minimumOrder != null) ...[
-                  const SizedBox(height: 5),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.shopping_bag_outlined,
-                        size: 13,
-                        color: AppColors.primaryGoldDark,
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        'Min $minimumOrder',
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: isDark
-                              ? AppColors.textSecondary
-                              : AppColors.textSecondaryLight,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
               ],
             ),
           ),

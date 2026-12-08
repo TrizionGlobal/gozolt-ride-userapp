@@ -25,6 +25,9 @@ class GroceryStore {
     required this.isFavourite,
     required this.matchingProductNames,
     this.preparationTime = '15–20 min',
+    this.deliveryFeePerKm = 1.0,
+    this.minDeliveryFee = 1.0,
+    this.maxDeliveryRadiusKm = 10.0,
     this.latitude,
     this.longitude,
     this.imageUrl,
@@ -48,6 +51,9 @@ class GroceryStore {
   final bool isFavourite;
   final List<String> matchingProductNames;
   final String preparationTime;
+  final double deliveryFeePerKm;
+  final double minDeliveryFee;
+  final double maxDeliveryRadiusKm;
   final double? latitude;
   final double? longitude;
   final String? imageUrl;
@@ -186,9 +192,6 @@ class GroceryStore {
   }
 
   String get formattedRatingText {
-    if (ratingCount > 0) {
-      return '${rating.toStringAsFixed(1)} ($ratingCount)';
-    }
     if (rating > 0) {
       return rating.toStringAsFixed(1);
     }
@@ -216,6 +219,30 @@ class GroceryStore {
     final d = calculateDistanceTo(userLat, userLng);
     if (d == null) return null;
     return '${d.toStringAsFixed(1)} km';
+  }
+
+  bool isDeliverableTo(
+    double? userLat,
+    double? userLng, {
+    double? maxDeliveryRadiusKmOverride,
+  }) {
+    final d = calculateDistanceTo(userLat, userLng);
+    if (d == null) return true;
+    return d <= (maxDeliveryRadiusKmOverride ?? maxDeliveryRadiusKm);
+  }
+
+  double calculateDynamicDeliveryFee(
+    double? userLat,
+    double? userLng, {
+    double? deliveryFeePerKmOverride,
+    double? minDeliveryFeeOverride,
+  }) {
+    if (hasFreeDelivery) return 0.0;
+    final ratePerKm = deliveryFeePerKmOverride ?? deliveryFeePerKm;
+    final minFee = minDeliveryFeeOverride ?? minDeliveryFee;
+    final rawDist = calculateDistanceTo(userLat, userLng) ?? distanceKm;
+    final computed = double.parse((rawDist * ratePerKm).toStringAsFixed(2));
+    return math.max(minFee, computed);
   }
 
   String get deliveryFeeText {
