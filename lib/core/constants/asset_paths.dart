@@ -51,6 +51,7 @@ abstract final class AssetPaths {
   static const String banner1 = '$_images/banner_1.png';
   static const String banner2 = '$_images/banner_2.png';
   static const String banner3 = '$_images/banner_3.png';
+  static const String banner4 = '$_images/banner_4.png';
 
   // ── Ride ─────────────────────────────────────────────
   static const String illustrationFindingDriver = '$_images/illustration_finding_driver.png';

@@ -19,6 +19,7 @@ class _PromoBannerState extends State<PromoBanner> {
     AssetPaths.banner1,
     AssetPaths.banner2,
     AssetPaths.banner3,
+    AssetPaths.banner4,
   ];
 
   @override

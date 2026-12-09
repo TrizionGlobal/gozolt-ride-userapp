@@ -71,7 +71,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                   children: [
                     // Last Updated
                     Text(
-                      'Last Updated: 23 May 2026',
+                      'Last Updated: 9 December 2026',
                       style: AppTextStyles.bodySmall.copyWith(
                         color: AppColors.primaryGold,
                         fontWeight: FontWeight.w700,
@@ -82,7 +82,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                     if (isTerms) ...[
                       const _BodyText(
                         'By using Gozolt, you agree to these Terms of Service.\n\n'
-                        'Gozolt is a technology platform connecting Riders with independent licensed Suppliers and their authorised Drivers. Gozolt does not provide transportation services directly.',
+                        'GOZOLT is a technology platform connecting users with independent drivers, supplier-managed fleet drivers, rental suppliers, service providers, restaurants, grocery stores and delivery partners. GOZOLT does not directly provide transportation, rental, professional, food or grocery services unless expressly stated.',
                       ),
                       const SizedBox(height: 24),
                       const Divider(),
@@ -97,6 +97,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                       const _BulletPoint('Bike Rental'),
                       const _BulletPoint('Airport Transfers'),
                       const _BulletPoint('Quick Services'),
+                      const _BulletPoint('Food & Grocery Delivery'),
                       const _BodyText('Additional services may be introduced in the future.'),
                       const SizedBox(height: 24),
 
@@ -108,6 +109,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
                       const _BulletPoint('Use GOZOLT services only for lawful purposes'),
                       const _BulletPoint('Treat drivers, suppliers and service providers respectfully'),
                       const _BulletPoint('Pay all applicable charges'),
+                      const _BulletPoint('Provide accurate dietary, allergy and service instructions'),
+                       const _BulletPoint('Meet age, licence and eligibility requirements'),
                       const _BulletPoint('Follow service-specific safety and usage requirements'),
                       const _BulletPoint('Keep your account and payment details secure'),
                       const _BulletPoint('Avoid fraudulent, abusive or disruptive activity'),
@@ -130,7 +133,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                     ] else ...[
                       const _BodyText(
                         'Gozolt (“we”, “our”, or “us”) is operated by Primooo Global Ltd., Malta.\n\n'
-                        'We collect and process certain information to provide ride-booking and related services through the Gozolt Platform.',
+                        'We collect and process certain information to provide transportation, Quick Services, food & grocery delivery and related services through the Gozolt Platform.',
                       ),
                       const SizedBox(height: 24),
                       const Divider(),
@@ -146,15 +149,17 @@ class PrivacyPolicyScreen extends StatelessWidget {
                       const _BulletPoint('Device and technical information'),
                       const _BulletPoint('Rewards, referrals, and GoCoins activity'),
                       const _BulletPoint('Customer support communications'),
+                      const _BulletPoint('Saved addresses, pickup, service and delivery locations'),
+                      const _BulletPoint('Uploaded photos, documents, reviews and special instructions'),
                       const SizedBox(height: 24),
 
                       const _SectionTitle('How We Use Your Data'),
                       const SizedBox(height: 8),
                       const _BodyText('We use your information to:'),
                       const SizedBox(height: 10),
-                      const _BulletPoint('Provide cab, rental, airport transfer, Quick Services'),
+                      const _BulletPoint('Provide cab, rental, airport transfer, Quick Services, and Food & Grocery Delivery'),
                       const _BulletPoint('Connect you with drivers, suppliers, and service providers'),
-                      const _BulletPoint('Process bookings, payments, refunds, rewards, and GO Coins'),
+                      const _BulletPoint('Process bookings, orders, delivery instructions, payments, refunds, rewards, and GO Coins'),
                       const _BulletPoint('Provide location, delivery, and booking-status updates'),
                       const _BulletPoint('Improve app performance, safety, and customer support'),
                       const _BulletPoint('Prevent fraud and comply with legal obligations'),
@@ -187,6 +192,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
                       const _BulletPoint('Data deletion requests'),
                       const _BulletPoint('Restricting or objecting to processing'),
                       const _BulletPoint('Data portability'),
+                      const _BulletPoint('Withdrawing consent for marketing communications'),
+                      const _BulletPoint('Lodging a complaint with Malta’s IDPC'),
                       const SizedBox(height: 24),
 
                       const _SectionTitle('Account Deletion'),
