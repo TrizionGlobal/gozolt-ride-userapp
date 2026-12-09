@@ -90,7 +90,20 @@ class _RestaurantListingScreenState
     double? userLat,
     double? userLng,
   ) {
+    final liveMaxRadius = ref
+        .watch(foodGroceryPricingConfigProvider)
+        .valueOrNull
+        ?.maxDeliveryRadiusKm;
     var result = restaurants.where((restaurant) {
+      if (!restaurant.isOrderable) return false;
+      if (!restaurant.isDeliverableTo(
+        userLat,
+        userLng,
+        maxDeliveryRadiusKmOverride: liveMaxRadius,
+      )) {
+        return false;
+      }
+
       final query = _searchQuery.trim().toLowerCase();
 
       final matchesSearch = query.isEmpty ||
@@ -579,7 +592,7 @@ class _RestaurantCard extends StatelessWidget {
                       bottom: 10,
                       child: _CardBadge(
                         text: (restaurant.isOrderable && isOutOfRange)
-                            ? 'Outside delivery area'
+                            ? 'Not Delivering'
                             : restaurant.statusText,
                         backgroundColor: (restaurant.isOrderable && isOutOfRange)
                             ? AppColors.error

@@ -12,7 +12,6 @@ import '../../data/datasources/food_grocery_remote_datasource.dart';
 import '../providers/food_grocery_cart_provider.dart';
 import '../providers/food_grocery_delivery_provider.dart';
 import '../providers/food_grocery_order_provider.dart';
-import '../widgets/food_grocery_header.dart';
 
 class FoodGroceryAwaitingSupplierScreen extends ConsumerStatefulWidget {
   const FoodGroceryAwaitingSupplierScreen({
@@ -220,29 +219,44 @@ class _FoodGroceryAwaitingSupplierScreenState
       child: Scaffold(
         backgroundColor:
             isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
-        body: Column(
-          children: [
-            FoodGroceryHeader(
-              title: 'Order Status',
-              onBackPressed: () => context.goNamed(RouteNames.foodGroceryHome),
-              deliveryLocation: resolvedAddress != null
-                  ? (resolvedAddress.addressLine.isNotEmpty
-                      ? resolvedAddress.addressLine
-                      : resolvedAddress.fullAddress)
-                  : null,
+        appBar: AppBar(
+          backgroundColor:
+              isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          leading: IconButton(
+            icon: Icon(
+              Icons.arrow_back_rounded,
+              color:
+                  isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
             ),
-            Expanded(
-              child: SafeArea(
-                top: false,
-                child: (order.isPlaced || isCancelled)
-                    ? ListView(
-                        padding: const EdgeInsets.fromLTRB(
-                          16,
-                          18,
-                          16,
-                          40,
-                        ),
-                        children: [
+            onPressed: () => context.goNamed(RouteNames.foodGroceryHome),
+          ),
+          title: Text(
+            'Order Status',
+            style: AppTextStyles.titleMedium.copyWith(
+              color:
+                  isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          centerTitle: false,
+        ),
+        body: SafeArea(
+          top: false,
+          child: (order.isPlaced || isCancelled)
+              ? RefreshIndicator(
+                  color: AppColors.primaryGold,
+                  onRefresh: _refreshStatus,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(
+                      16,
+                      12,
+                      16,
+                      40,
+                    ),
+                    children: [
                           AnimatedSwitcher(
                             duration: const Duration(
                               milliseconds: 250,
@@ -557,16 +571,15 @@ class _FoodGroceryAwaitingSupplierScreenState
                             vendorTypeLabel: order.vendorTypeLabel,
                           ),
                         ],
-                      )
-                    : _MissingOrderView(
-                        isDark: isDark,
                       ),
-              ),
-            ),
-          ],
+                )
+              : _MissingOrderView(
+                  isDark: isDark,
+                ),
         ),
-        bottomNavigationBar: (order.isPlaced || isCancelled)
-            ? SafeArea(
+        bottomNavigationBar:
+            ((order.isPlaced && order.isSupplierAccepted) || isCancelled)
+                ? SafeArea(
                 top: false,
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(
@@ -614,8 +627,7 @@ class _FoodGroceryAwaitingSupplierScreenState
                               ),
                             ),
                           )
-                        : order.isSupplierAccepted
-                        ? ElevatedButton(
+                        : ElevatedButton(
                             onPressed: _continueToTracking,
                             style: ElevatedButton.styleFrom(
                               minimumSize: const Size(
@@ -635,7 +647,7 @@ class _FoodGroceryAwaitingSupplierScreenState
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Text(
-                                  'TRACK ORDER',
+                                  'Track Order',
                                   style: AppTextStyles.labelLarge.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -649,53 +661,6 @@ class _FoodGroceryAwaitingSupplierScreenState
                                 ),
                               ],
                             ),
-                          )
-                        : OutlinedButton(
-                            onPressed: _isRefreshing ? null : _refreshStatus,
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(
-                                double.infinity,
-                                50,
-                              ),
-                              foregroundColor: AppColors.primaryGold,
-                              side: const BorderSide(
-                                color: AppColors.primaryGold,
-                                width: 1.4,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  15,
-                                ),
-                              ),
-                            ),
-                            child: _isRefreshing
-                                ? const SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppColors.primaryGold,
-                                    ),
-                                  )
-                                : Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(
-                                        Icons.refresh_rounded,
-                                        size: 20,
-                                      ),
-                                      const SizedBox(
-                                        width: 8,
-                                      ),
-                                      Text(
-                                        'REFRESH ORDER STATUS',
-                                        style:
-                                            AppTextStyles.labelLarge.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
                           ),
                   ),
                 ),
@@ -1027,7 +992,13 @@ class _AwaitingOrderItemRow extends StatelessWidget {
     final quantity = (item['quantity'] as num?)?.toInt() ?? 1;
     final lineTotal = (item['lineTotal'] as num?)?.toDouble() ??
         (((item['unitPrice'] as num?)?.toDouble() ?? 0.0) * quantity);
-    final variantName = item['variantName']?.toString();
+    final rawVariantName = item['variantName']?.toString().trim();
+    final isPrepTimeVariant = rawVariantName != null &&
+        RegExp(
+          r'\b\d+\s*(?:[-–]\s*\d+\s*)?(?:min|mins|minute|minutes|hr|hrs|hour|hours)\b',
+          caseSensitive: false,
+        ).hasMatch(rawVariantName);
+    final variantName = isPrepTimeVariant ? null : rawVariantName;
     final rawModifiers = (item['modifiers'] as List?) ??
         (item['addOns'] as List?) ??
         (item['options'] as List?) ??

@@ -121,6 +121,7 @@ flutter:
     - assets/
     - assets/navigators/
     - assets/images/
+    - assets/images/food_grocery_images/
     - assets/images/beauty/
     - assets/images/updated_userapp_images/
     - assets/images/updated_userapp_images/quick_services_images/

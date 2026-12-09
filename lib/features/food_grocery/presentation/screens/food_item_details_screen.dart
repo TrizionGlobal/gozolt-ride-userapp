@@ -185,38 +185,67 @@ class _FoodItemDetailsScreenState extends ConsumerState<FoodItemDetailsScreen> {
               height: 1.4,
             ),
           ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
-              child: Text(
-                'Keep Current Cart',
-                style: AppTextStyles.labelLarge.copyWith(
-                  color: isDark
-                      ? AppColors.textSecondary
-                      : AppColors.textSecondaryLight,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Flexible(
+                  child: TextButton(
+                    onPressed: () {
+                      Navigator.pop(dialogContext, false);
+                    },
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      'Keep Current Cart',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.labelSmall.copyWith(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? AppColors.textSecondary
+                            : AppColors.textSecondaryLight,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryGold,
-                foregroundColor: AppColors.backgroundDark,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(11),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext, true);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryGold,
+                    foregroundColor: AppColors.backgroundDark,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 9,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    'Start New Cart',
+                    maxLines: 1,
+                    style: AppTextStyles.labelSmall.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-              ),
-              child: Text(
-                'Start New Cart',
-                style: AppTextStyles.labelLarge.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              ],
             ),
           ],
         );
@@ -568,10 +597,6 @@ class _FoodItemDetailsScreenState extends ConsumerState<FoodItemDetailsScreen> {
                           value,
                         );
                   },
-                ),
-                const SizedBox(height: 12),
-                _AllergyNotice(
-                  isDark: isDark,
                 ),
                 const SizedBox(height: 12),
                 _DynamicPriceCard(
@@ -1432,47 +1457,6 @@ class _SpecialInstructionsCard extends StatelessWidget {
                   color: AppColors.primaryGold,
                   width: 1.5,
                 ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AllergyNotice extends StatelessWidget {
-  const _AllergyNotice({
-    required this.isDark,
-  });
-
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.warning.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.warning_amber_rounded,
-            size: 20,
-            color: AppColors.warning,
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              'Have an allergy? Please review ingredient information or contact the restaurant before ordering.',
-              style: AppTextStyles.bodySmall.copyWith(
-                color: isDark
-                    ? AppColors.textSecondary
-                    : AppColors.textSecondaryLight,
-                height: 1.4,
               ),
             ),
           ),

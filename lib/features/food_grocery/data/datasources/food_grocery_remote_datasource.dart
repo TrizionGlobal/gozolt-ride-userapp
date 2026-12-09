@@ -498,8 +498,7 @@ class FoodGroceryRemoteDatasource {
         imageUrl: p['imageUrl']?.toString(),
         isAvailable: p['isAvailable'] != false,
         isPopular: p['isPopular'] == true,
-        isCustomizable: p['isCustomizable'] == true ||
-            (modifiersByItemId[id]?.isNotEmpty ?? false),
+        isCustomizable: modifiersByItemId[id]?.isNotEmpty ?? false,
         dietaryTags: tagsRaw
             .map(_parseDietaryTag)
             .whereType<FoodDietaryTag>()

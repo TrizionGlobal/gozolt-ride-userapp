@@ -9,7 +9,6 @@ import '../providers/food_grocery_cart_provider.dart';
 import '../providers/food_grocery_delivery_provider.dart';
 import '../providers/food_grocery_delivery_verification_provider.dart';
 import '../providers/food_grocery_order_provider.dart';
-import '../widgets/food_grocery_header.dart';
 
 class FoodGroceryOrderCompletedScreen extends ConsumerWidget {
   const FoodGroceryOrderCompletedScreen({
@@ -96,21 +95,15 @@ class FoodGroceryOrderCompletedScreen extends ConsumerWidget {
       },
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        body: Column(
-          children: [
-            FoodGroceryHeader(
-              title: 'Order Completed',
-              onBackPressed: handleBackToHome,
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              16,
+              18,
+              16,
+              28,
             ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(
-                16,
-                18,
-                16,
-                28,
-              ),
-              children: [
+            children: [
                 _SuccessCard(
                   isDark: isDark,
                   orderReference: orderReference,
@@ -136,8 +129,6 @@ class FoodGroceryOrderCompletedScreen extends ConsumerWidget {
               ],
             ),
           ),
-        ],
-      ),
       bottomNavigationBar: SafeArea(
         top: false,
         child: Container(
@@ -178,7 +169,7 @@ class FoodGroceryOrderCompletedScreen extends ConsumerWidget {
                       ),
                     ),
                     child: Text(
-                      'RATE YOUR ORDER',
+                      'Rate Your Order',
                       style: AppTextStyles.labelLarge.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -210,7 +201,7 @@ class FoodGroceryOrderCompletedScreen extends ConsumerWidget {
                     ),
                   ),
                   child: Text(
-                    'BACK TO FOOD & GROCERIES',
+                    'Back to Food & Groceries',
                     style: AppTextStyles.labelLarge.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -553,8 +544,14 @@ class _CompletedRow extends StatelessWidget {
             textAlign: TextAlign.end,
             style: AppTextStyles.bodySmall.copyWith(
               color: valueColor ??
-                  (isDark ? AppColors.textPrimary : AppColors.textPrimaryLight),
-              fontWeight: emphasize ? FontWeight.w700 : FontWeight.w500,
+                  (emphasize
+                      ? (isDark
+                          ? AppColors.textPrimary
+                          : AppColors.textPrimaryLight)
+                      : (isDark
+                          ? AppColors.textSecondary
+                          : AppColors.textSecondaryLight)),
+              fontWeight: emphasize ? FontWeight.w700 : FontWeight.w400,
               height: 1.3,
             ),
           ),

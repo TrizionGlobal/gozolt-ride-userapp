@@ -52,14 +52,19 @@ class _GroceryCatalogueScreenState
   List<GroceryProduct> _visibleProducts(
     GroceryCatalogueState state,
   ) {
+    final categoryNamesById = {
+      for (final c in state.categories) c.id: c.name.toLowerCase(),
+    };
     return state.products.where((product) {
       final query = _searchQuery.trim().toLowerCase();
+      final categoryName = categoryNamesById[product.categoryId] ?? '';
 
       final matchesSearch = query.isEmpty ||
           product.name.toLowerCase().contains(query) ||
           product.brand.toLowerCase().contains(query) ||
           product.description.toLowerCase().contains(query) ||
-          product.unitText.toLowerCase().contains(query);
+          product.unitText.toLowerCase().contains(query) ||
+          categoryName.contains(query);
 
       final matchesCategory = _selectedCategory == null ||
           product.categoryId == _selectedCategory!.id;
@@ -405,6 +410,13 @@ class _GroceryCatalogueScreenState
     final storeCartSubtotal = isCurrentStoreCart ? cartState.subtotal : 0.0;
 
     final visibleProducts = _visibleProducts(catalogueState);
+    final nonEmptyCategories = catalogueState.categories
+        .where(
+          (category) => catalogueState.products.any(
+            (product) => product.categoryId == category.id,
+          ),
+        )
+        .toList();
     final deliveryState = ref.watch(foodGroceryDeliveryProvider);
     final userLat = deliveryState.selectedAddress?.latitude;
     final userLng = deliveryState.selectedAddress?.longitude;
@@ -418,7 +430,18 @@ class _GroceryCatalogueScreenState
     );
     final dynamicDistance = currentStore.dynamicDistanceText(userLat, userLng);
 
-    return Scaffold(
+    return PopScope(
+      canPop: _selectedCategory == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selectedCategory != null) {
+          setState(() {
+            _selectedCategory = null;
+            _searchController.clear();
+            _searchQuery = '';
+          });
+        }
+      },
+      child: Scaffold(
       backgroundColor:
           isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
       body: Column(
@@ -580,7 +603,7 @@ class _GroceryCatalogueScreenState
                     )
                   else if (_selectedCategory == null &&
                       _searchQuery.trim().isEmpty &&
-                      catalogueState.categories.isNotEmpty) ...[
+                      nonEmptyCategories.isNotEmpty) ...[
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -594,7 +617,7 @@ class _GroceryCatalogueScreenState
                           ),
                         ),
                         Text(
-                          '${catalogueState.categories.length} ${catalogueState.categories.length == 1 ? 'category' : 'categories'}',
+                          '${nonEmptyCategories.length} ${nonEmptyCategories.length == 1 ? 'category' : 'categories'}',
                           style: AppTextStyles.labelSmall.copyWith(
                             color: isDark
                                 ? AppColors.textSecondary
@@ -608,7 +631,7 @@ class _GroceryCatalogueScreenState
                       padding: EdgeInsets.zero,
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: catalogueState.categories.length,
+                      itemCount: nonEmptyCategories.length,
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 2,
                         crossAxisSpacing: 12,
@@ -616,7 +639,7 @@ class _GroceryCatalogueScreenState
                         childAspectRatio: 0.92,
                       ),
                       itemBuilder: (context, index) {
-                        final category = catalogueState.categories[index];
+                        final category = nonEmptyCategories[index];
                         final itemCount = catalogueState.products
                             .where((p) => p.categoryId == category.id)
                             .length;
@@ -808,6 +831,7 @@ class _GroceryCatalogueScreenState
                 ),
               ),
             ),
+    ),
     );
   }
 }

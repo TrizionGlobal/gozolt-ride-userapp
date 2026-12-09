@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../../../core/network/socket_service.dart';
 import '../../../../core/router/route_names.dart';
-import '../../../../core/utils/app_date_utils.dart';
 import '../../../../core/utils/string_extensions.dart';
 import '../../../food_grocery/data/datasources/food_grocery_remote_datasource.dart';
 import '../../../food_grocery/presentation/providers/food_grocery_order_provider.dart';
@@ -380,7 +380,12 @@ class _FoodGroceryHistoryDetailsScreenState
     final rating = order['rating'] as Map<String, dynamic>?;
     final isRated = order['isRated'] == true || rating != null;
 
-    final createdAtFormatted = AppDateUtils.formatDateTime(order['createdAt']);
+    final createdAtStr = order['createdAt']?.toString();
+    final createdAtDt =
+        createdAtStr != null ? DateTime.tryParse(createdAtStr)?.toLocal() : null;
+    final createdAtFormatted = createdAtDt != null
+        ? DateFormat('dd MMM yyyy, h:mm a').format(createdAtDt)
+        : '';
 
     return RefreshIndicator(
       color: AppColors.primaryGold,
@@ -647,16 +652,26 @@ class _FoodGroceryHistoryDetailsScreenState
                     final qty = (item['quantity'] as num?)?.toInt() ?? 1;
                     final name =
                         (item['name']?.toString() ?? 'Item').toTitleCase();
-                    final variant = item['variantName']?.toString() ?? '';
+                    final rawVariant = item['variantName']?.toString().trim() ?? '';
+                    final isPrepTimeVariant = rawVariant.isNotEmpty &&
+                        RegExp(
+                          r'\b\d+\s*(?:[-–]\s*\d+\s*)?(?:min|mins|minute|minutes|hr|hrs|hour|hours)\b',
+                          caseSensitive: false,
+                        ).hasMatch(rawVariant);
+                    final variant = isPrepTimeVariant ? '' : rawVariant;
                     final lineTotal =
                         (item['lineTotal'] as num?)?.toDouble() ??
                             ((item['unitPrice'] as num?)?.toDouble() ?? 0.0) *
                                 qty;
-                    final modifiers = (item['modifiers'] as List<dynamic>?)
-                            ?.map((m) => m is Map ? m['name']?.toString() : m.toString())
-                            .where((s) => s != null && s.isNotEmpty)
-                            .join(', ') ??
-                        '';
+                    final modifierList = (item['modifiers'] as List<dynamic>?)
+                            ?.map((m) =>
+                                m is Map ? m['name']?.toString() : m.toString())
+                            .whereType<String>()
+                            .map((s) => s.trim())
+                            .where((s) => s.isNotEmpty)
+                            .map((s) => s.toTitleCase())
+                            .toList() ??
+                        const <String>[];
 
                     return Column(
                       children: [
@@ -714,15 +729,23 @@ class _FoodGroceryHistoryDetailsScreenState
                                             : AppColors.textSecondaryLight,
                                       ),
                                     ),
-                                  if (modifiers.isNotEmpty)
-                                    Text(
-                                      modifiers,
-                                      style: AppTextStyles.bodySmall.copyWith(
-                                        color: isDark
-                                            ? AppColors.textSecondary
-                                            : AppColors.textSecondaryLight,
+                                  if (modifierList.isNotEmpty) ...[
+                                    const SizedBox(height: 3),
+                                    for (final mod in modifierList)
+                                      Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 2),
+                                        child: Text(
+                                          '• $mod',
+                                          style:
+                                              AppTextStyles.bodySmall.copyWith(
+                                            color: isDark
+                                                ? AppColors.textSecondary
+                                                : AppColors.textSecondaryLight,
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                  ],
                                 ],
                               ),
                             ),

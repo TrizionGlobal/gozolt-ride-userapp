@@ -90,7 +90,20 @@ class _GroceryStoreListingScreenState
     double? userLat,
     double? userLng,
   ) {
+    final liveMaxRadius = ref
+        .watch(foodGroceryPricingConfigProvider)
+        .valueOrNull
+        ?.maxDeliveryRadiusKm;
     final result = stores.where((store) {
+      if (!store.isOrderable) return false;
+      if (!store.isDeliverableTo(
+        userLat,
+        userLng,
+        maxDeliveryRadiusKmOverride: liveMaxRadius,
+      )) {
+        return false;
+      }
+
       final matchesSearch = store.matchesSearch(_searchQuery);
 
       final category = _selectedCategory.toLowerCase();
@@ -586,7 +599,7 @@ class _GroceryStoreCard extends StatelessWidget {
                       bottom: 10,
                       child: _StoreBadge(
                         text: (store.isOrderable && isOutOfRange)
-                            ? 'Outside delivery area'
+                            ? 'Not Delivering'
                             : store.statusText,
                         color: (store.isOrderable && isOutOfRange)
                             ? AppColors.error

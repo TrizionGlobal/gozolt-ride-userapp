@@ -96,38 +96,67 @@ class GroceryProductDetailsScreen extends ConsumerWidget {
               height: 1.4,
             ),
           ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
-              child: Text(
-                'KEEP CURRENT CART',
-                style: AppTextStyles.labelLarge.copyWith(
-                  color: isDark
-                      ? AppColors.textSecondary
-                      : AppColors.textSecondaryLight,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Flexible(
+                  child: TextButton(
+                    onPressed: () {
+                      Navigator.pop(dialogContext, false);
+                    },
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      'Keep Current Cart',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.labelSmall.copyWith(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isDark
+                            ? AppColors.textSecondary
+                            : AppColors.textSecondaryLight,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryGold,
-                foregroundColor: AppColors.backgroundDark,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(11),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext, true);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryGold,
+                    foregroundColor: AppColors.backgroundDark,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 9,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    'Start New Cart',
+                    maxLines: 1,
+                    style: AppTextStyles.labelSmall.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-              ),
-              child: Text(
-                'START NEW CART',
-                style: AppTextStyles.labelLarge.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              ],
             ),
           ],
         );
@@ -481,6 +510,7 @@ class GroceryProductDetailsScreen extends ConsumerWidget {
                         return _RelatedProductCard(
                           name: related.name.toTitleCase(),
                           price: '€${related.currentPrice.toStringAsFixed(2)}',
+                          imageUrl: related.imageUrl,
                           isDark: isDark,
                           onTap: () {
                             context.pushReplacementNamed(
@@ -1367,12 +1397,14 @@ class _RelatedProductCard extends StatelessWidget {
   const _RelatedProductCard({
     required this.name,
     required this.price,
+    required this.imageUrl,
     required this.isDark,
     required this.onTap,
   });
 
   final String name;
   final String price;
+  final String? imageUrl;
   final bool isDark;
   final VoidCallback onTap;
 
@@ -1395,8 +1427,8 @@ class _RelatedProductCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const SmartProductImage(
-                imageUrl: null,
+              SmartProductImage(
+                imageUrl: imageUrl,
                 width: 42,
                 height: 42,
                 fallbackIcon: Icons.shopping_basket_rounded,

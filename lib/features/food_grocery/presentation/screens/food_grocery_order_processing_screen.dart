@@ -12,7 +12,6 @@ import '../providers/food_grocery_cart_provider.dart';
 import '../providers/food_grocery_delivery_provider.dart';
 import '../providers/food_grocery_order_provider.dart';
 import '../providers/food_grocery_payment_provider.dart';
-import '../widgets/food_grocery_header.dart';
 
 class FoodGroceryOrderProcessingScreen extends ConsumerStatefulWidget {
   const FoodGroceryOrderProcessingScreen({
@@ -139,15 +138,27 @@ class _FoodGroceryOrderProcessingScreenState
       child: Scaffold(
         backgroundColor:
             isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
-        body: Column(
-          children: [
-            const FoodGroceryHeader(
-              title: 'Order Placement',
-            ),
-            Expanded(
-              child: SafeArea(
-                top: false,
-                child: AnimatedSwitcher(
+        appBar: AppBar(
+          backgroundColor:
+              isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          automaticallyImplyLeading: false,
+          leading: orderState.isProcessing
+              ? null
+              : IconButton(
+                  icon: Icon(
+                    Icons.arrow_back_rounded,
+                    color: isDark
+                        ? AppColors.textPrimary
+                        : AppColors.textPrimaryLight,
+                  ),
+                  onPressed: () => context.pop(),
+                ),
+        ),
+        body: SafeArea(
+          top: false,
+          child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 280),
                   child: orderState.isProcessing
                       ? _ProcessingView(
@@ -184,9 +195,6 @@ class _FoodGroceryOrderProcessingScreenState
                                   vendorTypeLabel: orderState.vendorTypeLabel,
                                 ),
                 ),
-              ),
-            ),
-          ],
         ),
         bottomNavigationBar: orderState.isPlaced
             ? SafeArea(
@@ -230,7 +238,7 @@ class _FoodGroceryOrderProcessingScreenState
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            'VIEW ORDER STATUS',
+                            'View Order Status',
                             style: AppTextStyles.labelLarge.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -503,13 +511,13 @@ class _OrderDetailsCard extends StatelessWidget {
                 color: isDark
                     ? AppColors.textPrimary
                     : AppColors.textPrimaryLight,
-                fontSize: 15,
+                fontSize: 13.5,
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             for (int i = 0; i < orderItems.length; i++) ...[
-              if (i > 0) const SizedBox(height: 12),
+              if (i > 0) const SizedBox(height: 8),
               _ProcessingOrderItemRow(
                 isDark: isDark,
                 item: Map<String, dynamic>.from(orderItems[i] as Map),
@@ -568,66 +576,47 @@ class _ProcessingOrderItemRow extends StatelessWidget {
     final name = (item['name']?.toString() ?? 'Item').toTitleCase();
     final lineTotal = (item['lineTotal'] as num?)?.toDouble() ??
         (((item['unitPrice'] as num?)?.toDouble() ?? 0.0) * quantity);
-    final variantName = item['variantName']?.toString();
-    final rawModifiers = (item['modifiers'] as List?) ??
-        (item['addOns'] as List?) ??
-        (item['options'] as List?) ??
-        [];
-
-    final modifierNames = <String>[];
-    for (final m in rawModifiers) {
-      if (m is Map) {
-        final rawName = m['name']?.toString() ?? m['title']?.toString() ?? '';
-        final mPrice = (m['price'] as num?)?.toDouble() ??
-            (m['priceAdjustment'] as num?)?.toDouble() ??
-            0.0;
-        final mQty = (m['quantity'] as num?)?.toInt() ??
-            (m['count'] as num?)?.toInt() ??
-            1;
-        if (rawName.isNotEmpty) {
-          String cleanName = rawName.replaceAll(RegExp(r'\s*\(\+?€[0-9.]+\)'), '').trim();
-          if (mQty > 1 && !cleanName.contains('×') && !cleanName.contains('x')) {
-            cleanName = '$cleanName ($mQty×)';
-          }
-          final priceStr = mPrice > 0 ? ' (+€${(mPrice * mQty).toStringAsFixed(2)})' : '';
-          modifierNames.add('$cleanName$priceStr');
-        }
-      } else if (m is String && m.isNotEmpty) {
-        modifierNames.add(m);
-      }
-    }
+    final rawVariantName = item['variantName']?.toString().trim();
+    final isPrepTimeVariant = rawVariantName != null &&
+        RegExp(
+          r'\b\d+\s*(?:[-–]\s*\d+\s*)?(?:min|mins|minute|minutes|hr|hrs|hour|hours)\b',
+          caseSensitive: false,
+        ).hasMatch(rawVariantName);
+    final variantName = isPrepTimeVariant ? null : rawVariantName;
 
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Container(
-          width: 26,
-          height: 26,
+          width: 22,
+          height: 22,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: AppColors.primaryGold.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(7),
+            borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
             '$quantity×',
             style: AppTextStyles.labelSmall.copyWith(
               color: AppColors.primaryGold,
               fontWeight: FontWeight.w700,
+              fontSize: 11,
             ),
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 name,
-                style: AppTextStyles.bodyMedium.copyWith(
+                style: AppTextStyles.bodySmall.copyWith(
                   color: isDark
                       ? AppColors.textPrimary
                       : AppColors.textPrimaryLight,
                   fontWeight: FontWeight.w600,
+                  fontSize: 12.5,
                 ),
               ),
               if (variantName != null && variantName.trim().isNotEmpty) ...[
@@ -638,32 +627,7 @@ class _ProcessingOrderItemRow extends StatelessWidget {
                     color: isDark
                         ? AppColors.textSecondary
                         : AppColors.textSecondaryLight,
-                  ),
-                ),
-              ],
-              if (modifierNames.isNotEmpty) ...[
-                const SizedBox(height: 3),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? AppColors.primaryGold.withValues(alpha: 0.10)
-                        : const Color(0xFFFFF9E6),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: AppColors.primaryGold.withValues(alpha: 0.35),
-                      width: 0.8,
-                    ),
-                  ),
-                  child: Text(
-                    'Add-ons: ${modifierNames.join(', ')}',
-                    style: AppTextStyles.labelSmall.copyWith(
-                      color: isDark
-                          ? AppColors.primaryGold
-                          : AppColors.primaryGoldDark,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 11,
-                    ),
+                    fontSize: 11,
                   ),
                 ),
               ],
@@ -673,11 +637,12 @@ class _ProcessingOrderItemRow extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           '€${lineTotal.toStringAsFixed(2)}',
-          style: AppTextStyles.bodyMedium.copyWith(
+          style: AppTextStyles.bodySmall.copyWith(
             color: isDark
                 ? AppColors.textPrimary
                 : AppColors.textPrimaryLight,
             fontWeight: FontWeight.w700,
+            fontSize: 12.5,
           ),
         ),
       ],
@@ -828,7 +793,7 @@ class _OrderFailedView extends StatelessWidget {
                   size: 20,
                 ),
                 label: Text(
-                  'TRY AGAIN',
+                  'Try Again',
                   style: AppTextStyles.labelLarge.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -858,7 +823,7 @@ class _OrderFailedView extends StatelessWidget {
                   color: AppColors.primaryGold,
                 ),
                 label: Text(
-                  'CHANGE PAYMENT METHOD',
+                  'Change Payment Method',
                   style: AppTextStyles.labelLarge.copyWith(
                     color: AppColors.primaryGold,
                     fontWeight: FontWeight.w700,

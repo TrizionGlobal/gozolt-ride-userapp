@@ -644,16 +644,20 @@ class _OrderItemRow extends StatelessWidget {
                 ),
               ),
               if (details.isNotEmpty) ...[
-                const SizedBox(height: 3),
-                Text(
-                  details.join(' • '),
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: isDark
-                        ? AppColors.textSecondary
-                        : AppColors.textSecondaryLight,
-                    height: 1.35,
+                const SizedBox(height: 4),
+                for (final detail in details)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Text(
+                      '• $detail',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: isDark
+                            ? AppColors.textSecondary
+                            : AppColors.textSecondaryLight,
+                        height: 1.35,
+                      ),
+                    ),
                   ),
-                ),
               ],
               if (item.instructions != null &&
                   item.instructions!.trim().isNotEmpty) ...[

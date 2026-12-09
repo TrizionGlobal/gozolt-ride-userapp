@@ -18,7 +18,6 @@ import 'food_grocery_delivery_chat_screen.dart';
 import '../providers/food_grocery_cart_provider.dart';
 import '../providers/food_grocery_delivery_provider.dart';
 import '../providers/food_grocery_order_provider.dart';
-import '../widgets/food_grocery_header.dart';
 import '../providers/food_grocery_delivery_verification_provider.dart';
 import '../providers/food_grocery_payment_provider.dart';
 
@@ -156,18 +155,59 @@ class _FoodGroceryLiveTrackingScreenState
               ? 'No delivery partner has accepted your order after 15 minutes. Since you selected Cash on Delivery, no refund is needed.'
               : 'No delivery partner has accepted your order after 15 minutes. Cancelling will refund €${order.total.toStringAsFixed(2)} to your original payment method within 3-5 business days.',
         ),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Keep Waiting'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Cancel Order'),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: const Text(
+                    'Keep Waiting',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    backgroundColor: AppColors.error,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: const Text(
+                    'Cancel Order',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -317,6 +357,35 @@ class _FoodGroceryLiveTrackingScreenState
     return stage.index >= FoodGroceryTrackingStage.pickedUp.index;
   }
 
+  AppBar _buildAppBar(
+    bool isDark,
+    String title, {
+    VoidCallback? onBackPressed,
+  }) {
+    return AppBar(
+      backgroundColor:
+          isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      leading: IconButton(
+        icon: Icon(
+          Icons.arrow_back_rounded,
+          color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
+        ),
+        onPressed:
+            onBackPressed ?? () => context.goNamed(RouteNames.foodGroceryHome),
+      ),
+      title: Text(
+        title,
+        style: AppTextStyles.titleMedium.copyWith(
+          color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      centerTitle: false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -344,19 +413,11 @@ class _FoodGroceryLiveTrackingScreenState
       return Scaffold(
         backgroundColor:
             isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
-        body: const Column(
-          children: [
-            FoodGroceryHeader(
-              title: 'Live Order Tracking',
-            ),
-            Expanded(
-              child: Center(
-                child: CircularProgressIndicator(
-                  color: AppColors.primaryGold,
-                ),
-              ),
-            ),
-          ],
+        appBar: _buildAppBar(isDark, 'Live Order Tracking'),
+        body: const Center(
+          child: CircularProgressIndicator(
+            color: AppColors.primaryGold,
+          ),
         ),
       );
     }
@@ -414,20 +475,12 @@ class _FoodGroceryLiveTrackingScreenState
       return Scaffold(
         backgroundColor:
             isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
-        body: Column(
-          children: [
-            const FoodGroceryHeader(
-              title: 'Live Order Tracking',
-            ),
-            Expanded(
-              child: _MissingTrackingView(
-                isDark: isDark,
-                onBrowse: () {
-                  context.goNamed(RouteNames.foodGroceryHome);
-                },
-              ),
-            ),
-          ],
+        appBar: _buildAppBar(isDark, 'Live Order Tracking'),
+        body: _MissingTrackingView(
+          isDark: isDark,
+          onBrowse: () {
+            context.goNamed(RouteNames.foodGroceryHome);
+          },
         ),
       );
     }
@@ -436,18 +489,8 @@ class _FoodGroceryLiveTrackingScreenState
       return Scaffold(
         backgroundColor:
             isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
-        body: Column(
-          children: [
-            FoodGroceryHeader(
-              title: 'Order Status',
-              deliveryLocation: resolvedAddress != null
-                  ? (resolvedAddress.addressLine.isNotEmpty
-                      ? resolvedAddress.addressLine
-                      : resolvedAddress.fullAddress)
-                  : null,
-            ),
-            Expanded(
-              child: Center(
+        appBar: _buildAppBar(isDark, 'Order Status'),
+        body: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Column(
@@ -479,9 +522,6 @@ class _FoodGroceryLiveTrackingScreenState
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
       );
     }
 
@@ -522,28 +562,21 @@ class _FoodGroceryLiveTrackingScreenState
       child: Scaffold(
         backgroundColor:
             isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
-        body: Column(
-          children: [
-            FoodGroceryHeader(
-              title: 'Live Order Tracking',
-              onBackPressed: () => context.goNamed(RouteNames.foodGroceryHome),
-              deliveryLocation: resolvedAddress != null
-                ? (resolvedAddress.addressLine.isNotEmpty
-                    ? resolvedAddress.addressLine
-                    : resolvedAddress.fullAddress)
-                : null,
-          ),
-          Expanded(
-            child: SafeArea(
-              top: false,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  16,
-                  16,
-                  16,
-                  28,
-                ),
-                children: [
+        appBar: _buildAppBar(isDark, 'Live Order Tracking'),
+        body: SafeArea(
+          top: false,
+          child: RefreshIndicator(
+            color: AppColors.primaryGold,
+            onRefresh: _advanceTracking,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                28,
+              ),
+              children: [
                   _TrackingMapPlaceholder(
                     isDark: isDark,
                     isStore: order.vendorTypeLabel == 'store',
@@ -626,82 +659,29 @@ class _FoodGroceryLiveTrackingScreenState
               ),
             ),
           ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(
-            16,
-            10,
-            16,
-            12,
-          ),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.cardDark : Colors.white,
-            border: Border(
-              top: BorderSide(
-                color: isDark ? AppColors.borderDark : AppColors.borderLight,
-              ),
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                height: 50,
-                child: OutlinedButton(
-                  onPressed: _isRefreshing ? null : _advanceTracking,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(
-                      double.infinity,
-                      50,
+      bottomNavigationBar: (!partnerAssigned &&
+              !order.isArrivingSoon &&
+              _hasWaited15Minutes(order))
+          ? SafeArea(
+              top: false,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(
+                  16,
+                  10,
+                  16,
+                  12,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.cardDark : Colors.white,
+                  border: Border(
+                    top: BorderSide(
+                      color: isDark
+                          ? AppColors.borderDark
+                          : AppColors.borderLight,
                     ),
-                    foregroundColor: AppColors.primaryGold,
-                    side: const BorderSide(
-                      color: AppColors.primaryGold,
-                      width: 1.4,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(
-                        15,
-                      ),
-                    ),
-                        ),
-                        child: _isRefreshing
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppColors.primaryGold,
-                                ),
-                              )
-                            : Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(
-                                    Icons.refresh_rounded,
-                                    size: 20,
-                                  ),
-                                  const SizedBox(
-                                    width: 8,
-                                  ),
-                                  Text(
-                                    'REFRESH LIVE STATUS',
-                                    style: AppTextStyles.labelLarge.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                      ),
-              ),
-              if (!partnerAssigned &&
-                  !order.isArrivingSoon &&
-                  _hasWaited15Minutes(order)) ...[
-                const SizedBox(height: 10),
-                SizedBox(
+                  ),
+                ),
+                child: SizedBox(
                   height: 48,
                   width: double.infinity,
                   child: OutlinedButton.icon(
@@ -739,11 +719,9 @@ class _FoodGroceryLiveTrackingScreenState
                     ),
                   ),
                 ),
-              ],
-            ],
-          ),
-        ),
-      ),
+              ),
+            )
+          : null,
     ),
     );
   }
@@ -2007,7 +1985,7 @@ class _MissingTrackingView extends StatelessWidget {
                 ),
                 icon: const Icon(Icons.restaurant_rounded, size: 18),
                 label: const Text(
-                  'BROWSE FOOD & GROCERIES',
+                  'Browse Food & Groceries',
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),

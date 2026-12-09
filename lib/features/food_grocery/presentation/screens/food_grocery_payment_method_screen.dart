@@ -225,13 +225,13 @@ class _FoodGroceryPaymentMethodScreenState
 
     final String buttonText;
     if (_isLaunchingCheckout) {
-      buttonText = 'OPENING STRIPE CHECKOUT...';
+      buttonText = 'Opening Stripe Checkout...';
     } else if (_isCashSelected == null) {
-      buttonText = 'SELECT PAYMENT METHOD';
+      buttonText = 'Select Payment Method';
     } else if (_isCashSelected == true) {
-      buttonText = 'PLACE ORDER';
+      buttonText = 'Place Order';
     } else {
-      buttonText = paymentState.isOnline ? 'PAY VIA STRIPE' : 'PAY WITH CARD';
+      buttonText = paymentState.isOnline ? 'Pay via Stripe' : 'Pay With Card';
     }
 
     return Scaffold(

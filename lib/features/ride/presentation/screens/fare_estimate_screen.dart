@@ -1236,14 +1236,14 @@ class _FareEstimateScreenState extends ConsumerState<FareEstimateScreen> {
   }
 
   String _formatSchedule(DateTime dt) {
-    final months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-    ];
-    final h = dt.hour;
+    final local = dt.toLocal();
+    final day = local.day.toString().padLeft(2, '0');
+    final month = local.month.toString().padLeft(2, '0');
+    final year = local.year.toString();
+    final h = local.hour;
     final period = h >= 12 ? 'PM' : 'AM';
     final hour12 = h > 12 ? h - 12 : (h == 0 ? 12 : h);
-    return '${months[dt.month - 1]} ${dt.day}, $hour12:${dt.minute.toString().padLeft(2, '0')} $period';
+    return '$day-$month-$year, $hour12:${local.minute.toString().padLeft(2, '0')} $period';
   }
 
   @override

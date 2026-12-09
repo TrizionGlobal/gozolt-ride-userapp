@@ -196,6 +196,9 @@ class FoodRestaurant {
   String get cuisineText => cuisines.join(' • ');
 
   String get formattedRatingText {
+    if (ratingCount > 0) {
+      return '${rating.toStringAsFixed(1)} ($ratingCount)';
+    }
     if (rating > 0) {
       return rating.toStringAsFixed(1);
     }
