@@ -242,7 +242,6 @@ class _RestaurantListingScreenState
 
     final isLoading = ref.watch(restaurantListLoadingProvider);
     final isLoadingMore = ref.watch(restaurantListLoadingMoreProvider);
-    final totalCount = ref.watch(restaurantListTotalProvider);
     final error = ref.watch(restaurantListErrorProvider);
     final liveMaxRadius = ref
         .watch(foodGroceryPricingConfigProvider)
@@ -283,10 +282,7 @@ class _RestaurantListingScreenState
                 itemCount: itemCount,
                 itemBuilder: (context, index) {
                   if (index == 0) {
-                    final displayCount = _searchQuery.trim().isEmpty &&
-                            totalCount > visibleRestaurants.length
-                        ? totalCount
-                        : visibleRestaurants.length;
+                    final displayCount = visibleRestaurants.length;
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

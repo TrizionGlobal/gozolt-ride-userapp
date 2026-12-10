@@ -9,6 +9,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../../../core/utils/string_extensions.dart';
 import '../../../../core/router/route_names.dart';
+import '../../../../core/widgets/shimmer_loading.dart';
 import '../providers/food_grocery_cart_provider.dart';
 import '../providers/food_grocery_delivery_provider.dart';
 import '../providers/food_grocery_order_provider.dart';
@@ -298,14 +299,7 @@ class _FoodGroceryHomeScreenState extends ConsumerState<FoodGroceryHomeScreen> {
                       final error = ref.watch(restaurantListErrorProvider);
 
                       if (isLoading && restaurants.isEmpty) {
-                        return const SizedBox(
-                          height: 188,
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              color: AppColors.primaryGoldDark,
-                            ),
-                          ),
-                        );
+                        return _SupplierCardSkeletonList(isDark: isDark);
                       }
 
                       if (error != null && restaurants.isEmpty) {
@@ -482,14 +476,7 @@ class _FoodGroceryHomeScreenState extends ConsumerState<FoodGroceryHomeScreen> {
                       final error = ref.watch(groceryStoreListErrorProvider);
 
                       if (isLoading && stores.isEmpty) {
-                        return const SizedBox(
-                          height: 188,
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              color: AppColors.primaryGoldDark,
-                            ),
-                          ),
-                        );
+                        return _SupplierCardSkeletonList(isDark: isDark);
                       }
 
                       if (error != null && stores.isEmpty) {
@@ -1063,7 +1050,7 @@ class _HomeHeroHeader extends StatelessWidget {
                                     color: isDark
                                         ? AppColors.textSecondary
                                         : AppColors.textSecondaryLight,
-                                    fontSize: 10,
+                                    fontSize: 8,
                                   ),
                                 ),
                                 Row(
@@ -1078,8 +1065,8 @@ class _HomeHeroHeader extends StatelessWidget {
                                           color: isDark
                                               ? AppColors.textPrimary
                                               : AppColors.textPrimaryLight,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w500,
+                                          fontSize: 8,
                                         ),
                                       ),
                                     ),
@@ -1131,8 +1118,8 @@ class _HomeHeroHeader extends StatelessWidget {
                               'Change',
                               style: AppTextStyles.labelSmall.copyWith(
                                 color: AppColors.backgroundDark,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 8,
                               ),
                             ),
                           ],
@@ -1459,6 +1446,62 @@ class _ActiveOrderCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SupplierCardSkeletonList extends StatelessWidget {
+  const _SupplierCardSkeletonList({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 188,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: 3,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          return Container(
+            width: 232,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.cardDark : AppColors.cardLight,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isDark ? AppColors.borderDark : AppColors.borderLight,
+              ),
+            ),
+            child: const ShimmerWrap(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ShimmerBox(
+                    width: double.infinity,
+                    height: 98,
+                    borderRadius: 12,
+                  ),
+                  SizedBox(height: 10),
+                  ShimmerText(width: 145, height: 13),
+                  SizedBox(height: 6),
+                  ShimmerText(width: 100, height: 11),
+                  Spacer(),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      ShimmerText(width: 55, height: 11),
+                      ShimmerText(width: 65, height: 11),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

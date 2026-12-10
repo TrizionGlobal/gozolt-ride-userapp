@@ -245,7 +245,6 @@ class _GroceryStoreListingScreenState
 
     final isLoading = ref.watch(groceryStoreListLoadingProvider);
     final isLoadingMore = ref.watch(groceryStoreListLoadingMoreProvider);
-    final totalCount = ref.watch(groceryStoreListTotalProvider);
     final error = ref.watch(groceryStoreListErrorProvider);
     final liveMaxRadius = ref
         .watch(foodGroceryPricingConfigProvider)
@@ -288,10 +287,7 @@ class _GroceryStoreListingScreenState
                 itemCount: itemCount,
                 itemBuilder: (context, index) {
                   if (index == 0) {
-                    final displayCount = _searchQuery.trim().isEmpty &&
-                            totalCount > visibleStores.length
-                        ? totalCount
-                        : visibleStores.length;
+                    final displayCount = visibleStores.length;
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

@@ -26,6 +26,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     _FilterTab(label: 'Bike rentals', value: 'BIKE_RENTAL'),
     _FilterTab(label: 'Quick services', value: 'QUICK_SERVICE'),
     _FilterTab(label: 'Airport transfers', value: 'AIRPORT_TRANSFER'),
+    _FilterTab(label: 'Food & Grocery', value: 'FOOD_GROCERY'),
     _FilterTab(label: 'Promotions', value: 'PROMOTION'),
   ];
 

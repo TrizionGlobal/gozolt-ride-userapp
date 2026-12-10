@@ -108,14 +108,33 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
             serviceName == 'AIRPORT_TRANSFER' ||
             titleLower.contains('airport');
       }).toList();
+    } else if (_filter == 'FOOD_GROCERY') {
+      return items.where((n) {
+        final dataType = n.data?['type'] as String?;
+        final moduleName = n.data?['module'] as String?;
+        final orderId = n.data?['orderId'] as String?;
+        final bodyUpper = n.body.toUpperCase();
+        return moduleName == 'food-grocery' ||
+            dataType == 'FOOD_GROCERY_ORDER' ||
+            dataType == 'FOOD_GROCERY' ||
+            (orderId != null && orderId.isNotEmpty) ||
+            bodyUpper.contains('GZ-FG-');
+      }).toList();
     } else if (_filter == 'RIDE_UPDATE') {
       return items.where((n) {
+        final dataType = n.data?['type'] as String?;
         final moduleName = n.data?['module'] as String?;
         final serviceName = n.data?['service'] as String?;
+        final orderId = n.data?['orderId'] as String?;
         if (moduleName == 'car-rentals' ||
             moduleName == 'bike-rentals' ||
             moduleName == 'quick-services' ||
             moduleName == 'airport-transfers' ||
+            moduleName == 'food-grocery' ||
+            dataType == 'FOOD_GROCERY_ORDER' ||
+            dataType == 'FOOD_GROCERY' ||
+            (orderId != null && orderId.isNotEmpty) ||
+            n.body.toUpperCase().contains('GZ-FG-') ||
             serviceName == 'AIRPORT_TRANSFER') {
           return false;
         }
@@ -144,7 +163,8 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
     final apiFilter = (_filter == 'CAR_RENTAL' ||
             _filter == 'BIKE_RENTAL' ||
             _filter == 'QUICK_SERVICE' ||
-            _filter == 'AIRPORT_TRANSFER')
+            _filter == 'AIRPORT_TRANSFER' ||
+            _filter == 'FOOD_GROCERY')
         ? null
         : _filter;
 
@@ -184,7 +204,8 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
     final apiFilter = (_filter == 'CAR_RENTAL' ||
             _filter == 'BIKE_RENTAL' ||
             _filter == 'QUICK_SERVICE' ||
-            _filter == 'AIRPORT_TRANSFER')
+            _filter == 'AIRPORT_TRANSFER' ||
+            _filter == 'FOOD_GROCERY')
         ? null
         : _filter;
 
