@@ -105,14 +105,14 @@ flutter_launcher_icons:
 
 flutter_native_splash:
   color: "#F6F8FA"
-  image: "assets/images/light_splash_padded.png"
+  image: "assets/images/gozolt_logo_circle.png"
   color_dark: "#0D1117"
-  image_dark: "assets/images/dark_splash_padded.png"
+  image_dark: "assets/images/gozolt_logo_circle.png"
   android_12:
     color: "#F6F8FA"
     color_dark: "#0D1117"
-    image: "assets/images/light_splash_padded.png"
-    image_dark: "assets/images/dark_splash_padded.png"
+    image: "assets/images/gozolt_logo_circle.png"
+    image_dark: "assets/images/gozolt_logo_circle.png"
 
 flutter:
   uses-material-design: true
