@@ -26,10 +26,10 @@ class OnboardingPageData {
 
 const onboardingPages = [
   OnboardingPageData(
-    title: '"Your Ride, ',
+    title: '"Your Choice,',
     highlightedWord: 'Your Way"',
     subtitle:
-        'Enjoy the pinnacle of individualized mobility. Adjust every aspect of your trip to fit your lifestyle.',
+        'Enjoy everyday convenience designed around you and make every day flow your way.',
     imagePath: AssetPaths.onboardingRide,
   ),
   OnboardingPageData(

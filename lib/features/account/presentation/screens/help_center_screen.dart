@@ -188,6 +188,39 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
       answer:
           'Click on "Account" in Homepage, select "Contact Support" or mail to support@gozolt.com.mt and provide the details. GOZOLT support will review your request.',
     ),
+
+    // ── Food & Groceries ────────────────────────
+    _FaqItem(
+      category: 'Food & Groceries',
+      question: 'How do I order food or groceries?',
+      answer:
+          'Select Food & Groceries, choose a restaurant or grocery store, add items to your cart and complete the checkout.',
+    ),
+    _FaqItem(
+      category: 'Food & Groceries',
+      question: 'How can I track my order?',
+      answer:
+          'Open My Orders and select the active order to view its preparation, packing and delivery progress.',
+    ),
+    _FaqItem(
+      category: 'Food & Groceries',
+      question: 'What happens if a restaurant or grocery store is unavailable?',
+      answer:
+          'You can browse other available restaurants or grocery stores in your area and place an order based on their operating hours and availability.',
+    ),
+     _FaqItem(
+      category: 'Food & Groceries',
+      question: 'Can I cancel my order?',
+      answer:
+          'You may cancel before the restaurant or store begins preparing your order. Eligibility and any applicable charges will be shown in the app.',
+    ),
+     _FaqItem(
+      category: 'Food & Groceries',
+      question: 'What should I do if an item is missing, incorrect, damaged or expired?',
+      answer:
+          'Open the completed order, select "Report Info", describe the issue and upload clear photos when required. GOZOLT support will review your request and respond promptly.',
+    ),
+    // ── Payments ────────────────────────
     _FaqItem(
       category: 'Payments',
       question: 'What payment methods do you accept?',
@@ -200,6 +233,9 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
       answer:
           'After each completed ride, you can view and download your receipt from the Trip Summary screen in My Rides.',
     ),
+
+
+    // ── GoCoins ────────────────────────
     _FaqItem(
       category: 'GoCoins',
       question: 'What are GoCoins?',

@@ -206,7 +206,7 @@ class _SplashContent extends StatelessWidget {
       isDark
           ? 'assets/images/gozolt_logo_with_text.png'
           : 'assets/images/light_gozolt_logo_with_text.png',
-      width: 250,
+      width: 300,
       fit: BoxFit.contain,
     );
   }
