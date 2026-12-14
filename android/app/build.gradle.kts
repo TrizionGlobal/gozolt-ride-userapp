@@ -27,7 +27,7 @@ kotlin {
 }
 android {
     namespace = "com.gozolt.gozolt_app"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = "28.2.13676358"
 
     compileOptions {
@@ -59,7 +59,7 @@ android {
     defaultConfig {
         applicationId = "com.gozolt.gozolt_app"
         minSdk = flutter.minSdkVersion
-        targetSdk = 35
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         
