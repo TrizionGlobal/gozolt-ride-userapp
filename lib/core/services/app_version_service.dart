@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:gozolt_user_app/core/providers/dio_provider.dart';
 import 'package:gozolt_user_app/core/constants/api_constants.dart';
@@ -50,29 +51,33 @@ class AppVersionService {
     }
   }
 
-  Future<bool> isUpdateRequired(String minimumVersion) async {
+  Future<bool> isUpdateRequired(String minimumVersion) =>
+      _isVersionLowerThan(minimumVersion);
+
+  Future<bool> isOptionalUpdateAvailable(String latestVersion) =>
+      _isVersionLowerThan(latestVersion);
+
+  Future<bool> _isVersionLowerThan(String targetVersion) async {
     try {
       final packageInfo = await PackageInfo.fromPlatform();
       final currentVersion = packageInfo.version;
 
       final currentParts = currentVersion.split('.').map(int.parse).toList();
-      final minParts = minimumVersion.split('.').map(int.parse).toList();
-
-      print('DEBUG: App Version Check - Current: $currentVersion, Minimum: $minimumVersion');
+      final targetParts = targetVersion.split('.').map(int.parse).toList();
 
       for (int i = 0; i < 3; i++) {
         final current = i < currentParts.length ? currentParts[i] : 0;
-        final min = i < minParts.length ? minParts[i] : 0;
+        final target = i < targetParts.length ? targetParts[i] : 0;
 
-        if (current < min) {
-          return true; // Update required
-        } else if (current > min) {
-          return false; // Safely above min version
+        if (current < target) {
+          return true;
+        } else if (current > target) {
+          return false;
         }
       }
-      return false; // Exact match
+      return false;
     } catch (e) {
-      print('Error parsing versions: $e');
+      debugPrint('Error parsing versions: $e');
       return false;
     }
   }

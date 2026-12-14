@@ -28,7 +28,9 @@ class ForceUpdateScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Padding(
@@ -60,7 +62,7 @@ class ForceUpdateScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'A critical update is required to continue using Gozolt. Please update the app to the latest version to enjoy new features and improvements.',
+                'A critical update is required to continue using Gozolt Super App. Please update the app to the latest version to enjoy new features and improvements.',
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodyLarge.copyWith(
                   color: isDark ? AppColors.textSecondary : AppColors.textSecondaryLight,
@@ -91,6 +93,7 @@ class ForceUpdateScreen extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
