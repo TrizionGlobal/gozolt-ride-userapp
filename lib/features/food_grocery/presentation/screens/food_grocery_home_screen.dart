@@ -1050,7 +1050,7 @@ class _HomeHeroHeader extends StatelessWidget {
                                     color: isDark
                                         ? AppColors.textSecondary
                                         : AppColors.textSecondaryLight,
-                                    fontSize: 8,
+                                    fontSize: 9,
                                   ),
                                 ),
                                 Row(
@@ -1066,7 +1066,7 @@ class _HomeHeroHeader extends StatelessWidget {
                                               ? AppColors.textPrimary
                                               : AppColors.textPrimaryLight,
                                           fontWeight: FontWeight.w500,
-                                          fontSize: 8,
+                                          fontSize: 10,
                                         ),
                                       ),
                                     ),
@@ -1119,7 +1119,7 @@ class _HomeHeroHeader extends StatelessWidget {
                               style: AppTextStyles.labelSmall.copyWith(
                                 color: AppColors.backgroundDark,
                                 fontWeight: FontWeight.w600,
-                                fontSize: 8,
+                                fontSize: 10,
                               ),
                             ),
                           ],

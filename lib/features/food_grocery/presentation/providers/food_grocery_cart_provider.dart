@@ -173,6 +173,10 @@ class FoodGroceryCartNotifier extends StateNotifier<FoodGroceryCartState> {
     );
   }
 
+  void setDiscount(double discount) {
+    state = state.copyWith(discount: discount);
+  }
+
   void clearCart() {
     state = const FoodGroceryCartState();
   }

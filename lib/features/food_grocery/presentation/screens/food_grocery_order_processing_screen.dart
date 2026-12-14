@@ -12,6 +12,7 @@ import '../providers/food_grocery_cart_provider.dart';
 import '../providers/food_grocery_delivery_provider.dart';
 import '../providers/food_grocery_order_provider.dart';
 import '../providers/food_grocery_payment_provider.dart';
+import '../../../rewards/presentation/providers/rewards_providers.dart';
 
 class FoodGroceryOrderProcessingScreen extends ConsumerStatefulWidget {
   const FoodGroceryOrderProcessingScreen({
@@ -72,8 +73,11 @@ class _FoodGroceryOrderProcessingScreenState
 
     ref.read(foodGroceryOrderProvider.notifier).reset();
 
-    final goCoinsToUse =
-        cart.discount > 0 ? (cart.discount / 0.01).round() : 0;
+    final coinValueInEur =
+        ref.read(rewardSummaryProvider).value?.coinValueInEur ?? 0.01;
+    final goCoinsToUse = (cart.discount > 0 && coinValueInEur > 0)
+        ? (cart.discount / coinValueInEur).round()
+        : 0;
 
     await ref.read(foodGroceryOrderProvider.notifier).placeOrder(
           cart: cart,

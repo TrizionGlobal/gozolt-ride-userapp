@@ -7,7 +7,9 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../ride/data/models/saved_payment_method.dart';
+import '../../../ride/presentation/providers/ride_providers.dart';
 import '../../../ride/presentation/widgets/payment_brand_icon.dart';
+import '../../../rewards/presentation/providers/rewards_providers.dart';
 import '../providers/food_grocery_cart_provider.dart';
 import '../providers/food_grocery_delivery_provider.dart';
 import '../providers/food_grocery_order_provider.dart';
@@ -44,8 +46,11 @@ class _FoodGroceryPaymentMethodScreenState
     }
 
     final delivery = ref.read(foodGroceryDeliveryProvider);
-    final goCoinsToUse =
-        cart.discount > 0 ? (cart.discount / 0.01).round() : 0;
+    final coinValueInEur =
+        ref.read(rewardSummaryProvider).value?.coinValueInEur ?? 0.01;
+    final goCoinsToUse = (cart.discount > 0 && coinValueInEur > 0)
+        ? (cart.discount / coinValueInEur).round()
+        : 0;
 
     setState(() {
       _isLaunchingCheckout = true;
@@ -186,6 +191,21 @@ class _FoodGroceryPaymentMethodScreenState
     final cart = ref.watch(foodGroceryCartProvider);
     final paymentState = ref.watch(foodGroceryPaymentProvider);
     final orderState = ref.watch(foodGroceryOrderProvider);
+    final rewardSummary = ref.watch(rewardSummaryProvider).value;
+    final int coinBalance = (rewardSummary?.currentPoints.toInt() ?? 0) > 0
+        ? rewardSummary!.currentPoints.toInt()
+        : (ref.watch(userRewardsPointsProvider).value ?? 0);
+    final double coinValueInEur = rewardSummary?.coinValueInEur ?? 0.01;
+    final int minRedeemCoins =
+        ref.watch(rewardRulesProvider).value?.redemption.minimumPoints ?? 200;
+    final bool canRedeemCoins = coinBalance >= minRedeemCoins && coinBalance > 0;
+    final double maxPossibleDiscount = (coinBalance * coinValueInEur)
+        .clamp(0.0, cart.subtotal)
+        .toDouble();
+    final int appliedCoinsCount = coinValueInEur > 0
+        ? (maxPossibleDiscount / coinValueInEur).ceil()
+        : 0;
+    final bool isUsingGoCoins = cart.discount > 0 && canRedeemCoins;
     final total = cart.total;
 
     // Listen for Stripe payment success or failure to navigate AFTER payment
@@ -310,6 +330,59 @@ class _FoodGroceryPaymentMethodScreenState
 
                   _SectionCard(
                     isDark: isDark,
+                    title: 'Redeem GoCoins',
+                    icon: Icons.monetization_on_outlined,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                canRedeemCoins
+                                    ? 'Use $appliedCoinsCount GoCoins (-€${maxPossibleDiscount.toStringAsFixed(2)})'
+                                    : coinBalance > 0
+                                        ? 'Balance: $coinBalance GoCoins (Min $minRedeemCoins to redeem)'
+                                        : 'No GoCoins available to redeem',
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? AppColors.textPrimary
+                                      : AppColors.textPrimaryLight,
+                                ),
+                              ),
+                              if (canRedeemCoins) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Available balance: $coinBalance GoCoins',
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: isDark
+                                        ? AppColors.textSecondary
+                                        : AppColors.textSecondaryLight,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        Switch.adaptive(
+                          value: isUsingGoCoins,
+                          activeTrackColor: AppColors.primaryGold,
+                          onChanged: canRedeemCoins
+                              ? (val) {
+                                  ref
+                                      .read(foodGroceryCartProvider.notifier)
+                                      .setDiscount(val ? maxPossibleDiscount : 0.0);
+                                }
+                              : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  _SectionCard(
+                    isDark: isDark,
                     title: 'Price Details',
                     icon: Icons.receipt_long_outlined,
                     child: Column(
@@ -350,9 +423,9 @@ class _FoodGroceryPaymentMethodScreenState
                           const SizedBox(height: 10),
                           _PaymentRow(
                             isDark: isDark,
-                            label: 'Discount',
+                            label: 'GoCoins Discount',
                             value: '-€${cart.discount.toStringAsFixed(2)}',
-                            valueColor: AppColors.success,
+                            valueColor: AppColors.primaryGold,
                           ),
                         ],
                         const SizedBox(height: 12),

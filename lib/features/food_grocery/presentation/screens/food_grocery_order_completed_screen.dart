@@ -50,6 +50,12 @@ class FoodGroceryOrderCompletedScreen extends ConsumerWidget {
         delivery.selectedAddress?.fullAddress ?? 'Selected delivery address';
 
     final total = verification.amount > 0 ? verification.amount : order.total;
+    final goCoinsDiscount =
+        (order.orderData?['goCoinsDiscount'] as num?)?.toDouble() ??
+            cart.discount;
+    final goCoinsUsed =
+        (order.orderData?['goCoinsUsed'] as num?)?.toInt() ?? 0;
+    final goCoinsEarned = total.floor();
 
     final backendPaymentMethod =
         order.orderData?['paymentMethod']?.toString().toUpperCase();
@@ -122,6 +128,68 @@ class FoodGroceryOrderCompletedScreen extends ConsumerWidget {
                   paymentStatus: paymentStatus,
                   paymentStatusColor: paymentStatusColor,
                 ),
+                if (goCoinsEarned > 0 || goCoinsDiscount > 0) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: isDark ? AppColors.cardDark : Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: AppColors.primaryGold.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        if (goCoinsDiscount > 0) ...[
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                goCoinsUsed > 0
+                                    ? 'GoCoins Redeemed ($goCoinsUsed)'
+                                    : 'GoCoins Discount',
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  color: isDark
+                                      ? AppColors.textSecondary
+                                      : AppColors.textSecondaryLight,
+                                ),
+                              ),
+                              Text(
+                                '-€${goCoinsDiscount.toStringAsFixed(2)}',
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primaryGold,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (goCoinsEarned > 0) const SizedBox(height: 8),
+                        ],
+                        if (goCoinsEarned > 0)
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.monetization_on_rounded,
+                                color: AppColors.primaryGold,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  '+$goCoinsEarned GoCoins earned',
+                                  style: AppTextStyles.bodyMedium.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primaryGold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 _HelpCard(
                   isDark: isDark,
