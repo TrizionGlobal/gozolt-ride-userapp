@@ -58,22 +58,24 @@ class TransportGrid extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: _TransportTile(
-                  iconPath:
-                      'assets/images/updated_userapp_images/groceries.png',
-                  label: 'Food & Groceries',
-                  isActive: true,
-                  onTap: () {
-                    context.pushNamed(RouteNames.foodGroceryHome);
-                  },
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final tileWidth = (constraints.maxWidth - 14) / 2;
+              return Center(
+                child: SizedBox(
+                  width: tileWidth,
+                  child: _TransportTile(
+                    iconPath:
+                        'assets/images/updated_userapp_images/groceries.png',
+                    label: 'Food & Groceries',
+                    isActive: true,
+                    onTap: () {
+                      context.pushNamed(RouteNames.foodGroceryHome);
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(width: 14),
-              const Expanded(child: SizedBox()),
-            ],
+              );
+            },
           ),
         ],
       ),
