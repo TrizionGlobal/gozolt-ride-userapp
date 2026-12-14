@@ -5,6 +5,8 @@ import 'package:geocoding/geocoding.dart' as geocoding;
 import 'package:go_router/go_router.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/utils/string_extensions.dart';
+import '../../../../core/widgets/app_phone_input_field.dart';
+import '../../../auth/data/models/country_code.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
@@ -923,6 +925,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
 
   late String _selectedLabel;
   late bool _isDefault;
+  late CountryCode _phoneCountry;
 
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
@@ -971,7 +974,9 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     _postalCode = address?.postalCode ?? currentLoc?.postalCode ?? '';
 
     _nameController = TextEditingController(text: initialName);
-    _phoneController = TextEditingController(text: initialPhone);
+    final parsedPhone = CountryCode.parsePhoneNumber(initialPhone);
+    _phoneCountry = parsedPhone.country;
+    _phoneController = TextEditingController(text: parsedPhone.nationalNumber);
     _apartmentController = TextEditingController(
       text: address?.apartmentDetails ?? '',
     );
@@ -1052,13 +1057,17 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     }
 
     final previousAddress = widget.address;
+    final rawPhoneDigits = _phoneController.text.trim();
+    final fullPhone = rawPhoneDigits.isNotEmpty
+        ? '${_phoneCountry.dialCode}$rawPhoneDigits'
+        : '';
 
     final address = FoodGroceryDeliveryAddress(
       id: previousAddress?.id ??
           DateTime.now().millisecondsSinceEpoch.toString(),
       label: _selectedLabel,
       recipientName: _nameController.text.trim().toTitleCase(),
-      phoneNumber: _phoneController.text.trim(),
+      phoneNumber: fullPhone,
       apartmentDetails: _apartmentController.text.trim().isEmpty
           ? null
           : _apartmentController.text.trim().toTitleCase(),
@@ -1221,15 +1230,15 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                   textInputAction: TextInputAction.next,
                 ),
                 const SizedBox(height: 12),
-                _AddressTextField(
+                AppPhoneInputField(
                   controller: _phoneController,
+                  initialCountry: _phoneCountry,
                   label: 'Phone number',
-                  hint: '+356',
-                  icon: Icons.phone_outlined,
-                  isDark: isDark,
-                  validator: _requiredValidator,
-                  keyboardType: TextInputType.phone,
-                  textInputAction: TextInputAction.next,
+                  onCountryChanged: (c) {
+                    setState(() {
+                      _phoneCountry = c;
+                    });
+                  },
                 ),
                 const SizedBox(height: 12),
                 _AddressTextField(
