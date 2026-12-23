@@ -8,11 +8,11 @@ class QuickServicesBookingTerms extends StatelessWidget {
   const QuickServicesBookingTerms({super.key});
 
   static final Uri _termsUrl = Uri.parse(
-    'https://sites.google.com/view/gozoltlegal-supplier/terms-of-service',
+    'https://sites.google.com/view/gozoltlegal/terms-of-service',
   );
 
   static final Uri _privacyUrl = Uri.parse(
-    'https://sites.google.com/view/gozoltlegal-supplier/privacy-policy',
+    'https://sites.google.com/view/gozoltlegal/privacy-policy',
   );
 
   static Future<void> _openLegalPage(BuildContext context, Uri url) async {

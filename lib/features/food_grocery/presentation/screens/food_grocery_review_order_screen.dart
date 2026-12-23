@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
@@ -28,6 +29,33 @@ class _FoodGroceryReviewOrderScreenState
   bool _acceptTerms = false;
   bool _acceptPrivacy = false;
   bool _showAgreementError = false;
+
+  static final Uri _termsUrl = Uri.parse(
+    'https://sites.google.com/view/gozoltlegal/terms-of-service',
+  );
+
+  static final Uri _privacyUrl = Uri.parse(
+    'https://sites.google.com/view/gozoltlegal/privacy-policy',
+  );
+
+  Future<void> _openLegalPage(Uri url) async {
+    final opened = await launchUrl(
+      url,
+      mode: LaunchMode.externalApplication,
+    );
+
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Unable to open this page. Please try again.',
+            ),
+          ),
+        );
+    }
+  }
 
   void _continueToPayment() {
     final cart = ref.read(foodGroceryCartProvider);
@@ -280,11 +308,7 @@ class _FoodGroceryReviewOrderScreenState
                               }
                             });
                           },
-                          onLinkPressed: () {
-                            context.pushNamed(
-                              RouteNames.terms,
-                            );
-                          },
+                          onLinkPressed: () => _openLegalPage(_termsUrl),
                         ),
                         const SizedBox(height: 8),
                         _AgreementRow(
@@ -301,11 +325,7 @@ class _FoodGroceryReviewOrderScreenState
                               }
                             });
                           },
-                          onLinkPressed: () {
-                            context.pushNamed(
-                              RouteNames.privacyPolicy,
-                            );
-                          },
+                          onLinkPressed: () => _openLegalPage(_privacyUrl),
                         ),
                       ],
                     ),

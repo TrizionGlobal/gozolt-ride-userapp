@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,8 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../../../core/providers/storage_provider.dart';
 import '../../../../core/router/route_names.dart';
+import '../../../food_grocery/presentation/providers/food_grocery_cart_provider.dart';
+import '../../../home/presentation/providers/home_providers.dart';
 import '../providers/account_providers.dart';
 
 class DeleteAccountScreen extends ConsumerStatefulWidget {
@@ -320,10 +323,18 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       final ds = ref.read(accountRemoteDatasourceProvider);
       await ds.deleteAccount();
     } catch (e) {
+      String errorMessage = 'Failed to delete account. Please try again.';
+      if (e is DioException) {
+        final data = e.response?.data;
+        if (data is Map && data['message'] != null) {
+          final msg = data['message'];
+          errorMessage = msg is List ? msg.join(', ') : msg.toString();
+        }
+      }
       if (mounted) {
         setState(() => _isDeleting = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to delete account. Please try again.')),
+          SnackBar(content: Text(errorMessage)),
         );
       }
       return;
@@ -332,6 +343,8 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     if (mounted) {
       final storage = ref.read(secureStorageProvider);
       await storage.clearTokens();
+      ref.read(foodGroceryCartProvider.notifier).clearCart();
+      ref.invalidate(userProfileProvider);
       if (mounted) {
         // Show success modal
         await showDialog(
