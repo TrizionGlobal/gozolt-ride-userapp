@@ -255,9 +255,22 @@ class _FoodGroceryPaymentMethodScreenState
       buttonText = paymentState.isOnline ? 'Pay via Stripe' : 'Pay With Card';
     }
 
-    return Scaffold(
-      backgroundColor:
-          isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop &&
+            !_hasNavigatedToOrderResult &&
+            orderState.isProcessing &&
+            orderState.orderId != null &&
+            orderState.orderData?['checkoutUrl'] != null) {
+          ref.read(foodGroceryOrderProvider.notifier).cancelUnpaidOrder(
+                orderState.orderId!,
+                reason: 'Payment abandoned by user',
+              );
+        }
+      },
+      child: Scaffold(
+        backgroundColor:
+            isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
       body: Column(
         children: [
           const FoodGroceryHeader(
@@ -548,9 +561,10 @@ class _FoodGroceryPaymentMethodScreenState
                                 onPressed: () {
                                   ref
                                       .read(foodGroceryOrderProvider.notifier)
-                                      .handlePaymentFailed(
+                                      .cancelUnpaidOrder(
                                         orderState.orderId ?? '',
-                                        'Payment was cancelled. Please retry payment to place your order.',
+                                        reason:
+                                            'Payment was cancelled. Please retry payment to place your order.',
                                       );
                                 },
                                 child: Text(
@@ -655,6 +669,7 @@ class _FoodGroceryPaymentMethodScreenState
                 ),
               ),
             ),
+      ),
     );
   }
 
