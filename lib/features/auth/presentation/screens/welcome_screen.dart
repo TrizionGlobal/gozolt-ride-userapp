@@ -38,7 +38,7 @@ class WelcomeScreen extends ConsumerWidget {
                           Theme.of(context).brightness == Brightness.dark
                               ? AssetPaths.gozoltLogoWithText
                               : AssetPaths.gozoltLogoWithTextLight,
-                          width: 290,
+                          width: 190,
                           fit: BoxFit.contain,
                         ),
 
