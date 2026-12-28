@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -356,6 +357,10 @@ class TripSummaryScreen extends ConsumerWidget {
   }
 
   Widget _detailsCard(BuildContext context, RideHistoryItem ride) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final formattedRideId = ride.id.length >= 8
+        ? 'GZ-CAB-${ride.id.substring(0, 8).toUpperCase()}'
+        : 'GZ-CAB-${ride.id.toUpperCase()}';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -365,6 +370,56 @@ class TripSummaryScreen extends ConsumerWidget {
       ),
       child: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Ride ID',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: isDark
+                        ? AppColors.textMuted
+                        : AppColors.textMutedLight,
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: formattedRideId));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Ride ID copied'),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        formattedRideId,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: isDark
+                              ? AppColors.textPrimary
+                              : AppColors.textPrimaryLight,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Icon(
+                        Icons.copy_rounded,
+                        size: 13,
+                        color: isDark
+                            ? AppColors.textSecondary
+                            : AppColors.textSecondaryLight,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
           _detailRow(context, 'Vehicle', ride.displayVehicle),
           _detailRow(context, 'Date', _formatDate(ride.createdAt)),
           if (ride.distanceKm != null)

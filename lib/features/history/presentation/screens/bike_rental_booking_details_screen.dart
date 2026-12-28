@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -251,13 +252,36 @@ Pickup Time: ${DateFormat('h:mm a').format(startDate)}
                             fontSize: 10,
                           ),
                         ),
-                        Text(
-                          displayBookingId,
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.0,
+                        GestureDetector(
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: displayBookingId));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Booking ID copied'),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          },
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                displayBookingId,
+                                textAlign: TextAlign.center,
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 1.0,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.copy_rounded,
+                                size: 15,
+                                color: isDark ? AppColors.textSecondary : AppColors.textSecondaryLight,
+                              ),
+                            ],
                           ),
                         ),
                         if (isAssigned && validationPin.isNotEmpty) ...[

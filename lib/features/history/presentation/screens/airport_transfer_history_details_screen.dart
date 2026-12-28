@@ -503,10 +503,41 @@ class _AirportTransferHistoryDetailsScreenState
     );
   }
 
+  String _formatServiceId(String? ref, String id) {
+    if (ref != null && ref.trim().isNotEmpty) {
+      final trimmed = ref.trim().toUpperCase();
+      if (trimmed.startsWith('GZ-TRF-')) return trimmed;
+      if (trimmed.startsWith('GZLT-TRF-')) {
+        return 'GZ-TRF-${trimmed.substring('GZLT-TRF-'.length)}';
+      }
+      if (trimmed.startsWith('TRF-')) return 'GZ-$trimmed';
+      if (!trimmed.contains('-') && trimmed.length >= 6) {
+        return 'GZ-TRF-$trimmed';
+      }
+      return trimmed;
+    }
+    if (id.trim().isNotEmpty) {
+      final trimmed = id.trim().toUpperCase();
+      if (trimmed.startsWith('GZ-TRF-')) return trimmed;
+      if (trimmed.startsWith('GZLT-TRF-')) {
+        return 'GZ-TRF-${trimmed.substring('GZLT-TRF-'.length)}';
+      }
+      if (trimmed.startsWith('TRF-')) return 'GZ-$trimmed';
+      final clean = trimmed.replaceAll('-', '');
+      if (clean.length >= 7) {
+        return 'GZ-TRF-${clean.substring(0, 7)}';
+      }
+      return 'GZ-TRF-$trimmed';
+    }
+    return 'GZ-TRF';
+  }
+
   Widget _buildContent(
       BuildContext context, Map<String, dynamic> booking, bool isDark) {
-    final bookingRef =
-        (booking['bookingReference'] ?? 'GZLT-TRF').toString();
+    final bookingRef = _formatServiceId(
+      booking['bookingReference']?.toString(),
+      widget.bookingId,
+    );
     final status =
         (booking['status'] ?? 'CONFIRMED').toString().trim().toUpperCase();
     final isRound =
@@ -595,12 +626,34 @@ class _AirportTransferHistoryDetailsScreenState
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
-                          child: Text(
-                            bookingRef,
-                            style: AppTextStyles.titleMedium.copyWith(
-                              fontWeight: FontWeight.bold,
-                              fontFamily: 'monospace',
-                              color: AppColors.primaryGold,
+                          child: GestureDetector(
+                            onTap: () {
+                              Clipboard.setData(ClipboardData(text: bookingRef));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Booking ID copied'),
+                                  duration: Duration(seconds: 2),
+                                ),
+                              );
+                            },
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  bookingRef,
+                                  style: AppTextStyles.titleMedium.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    fontFamily: 'monospace',
+                                    color: AppColors.primaryGold,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Icon(
+                                  Icons.copy_rounded,
+                                  size: 15,
+                                  color: AppColors.primaryGold,
+                                ),
+                              ],
                             ),
                           ),
                         ),

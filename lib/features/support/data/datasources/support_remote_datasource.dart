@@ -9,9 +9,16 @@ class SupportRemoteDatasource {
 
   SupportRemoteDatasource(this._dio);
 
+  dynamic _unwrap(dynamic raw) {
+    if (raw is Map<String, dynamic> && raw.containsKey('data')) {
+      return raw['data'];
+    }
+    return raw;
+  }
+
   Future<List<SupportTicket>> getTickets() async {
     final response = await _dio.get(ApiConstants.supportTickets);
-    final list = response.data as List<dynamic>;
+    final list = _unwrap(response.data) as List<dynamic>;
     return list
         .map((e) => SupportTicket.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -20,7 +27,8 @@ class SupportRemoteDatasource {
   Future<SupportTicket> getTicketDetail(String ticketId) async {
     final response =
         await _dio.get(ApiConstants.supportTicketById(ticketId));
-    return SupportTicket.fromJson(response.data as Map<String, dynamic>);
+    return SupportTicket.fromJson(
+        _unwrap(response.data) as Map<String, dynamic>);
   }
 
   Future<SupportTicket> createTicket(CreateTicketRequest request) async {
@@ -28,7 +36,8 @@ class SupportRemoteDatasource {
       ApiConstants.supportTickets,
       data: request.toJson(),
     );
-    return SupportTicket.fromJson(response.data as Map<String, dynamic>);
+    return SupportTicket.fromJson(
+        _unwrap(response.data) as Map<String, dynamic>);
   }
 
   Future<TicketReply> replyToTicket(String ticketId, String message) async {
@@ -36,6 +45,7 @@ class SupportRemoteDatasource {
       ApiConstants.supportTicketReplies(ticketId),
       data: {'message': message},
     );
-    return TicketReply.fromJson(response.data as Map<String, dynamic>);
+    return TicketReply.fromJson(
+        _unwrap(response.data) as Map<String, dynamic>);
   }
 }

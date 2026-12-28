@@ -29,25 +29,31 @@ class AirportTransferConfirmationScreen extends ConsumerWidget {
 
   String _formatServiceId(String? ref, String id) {
     if (ref != null && ref.trim().isNotEmpty) {
-      final trimmed = ref.trim();
-      if (trimmed.startsWith('GZLT-TRF-')) return trimmed;
-      if (trimmed.startsWith('TRF-')) return 'GZLT-$trimmed';
+      final trimmed = ref.trim().toUpperCase();
+      if (trimmed.startsWith('GZ-TRF-')) return trimmed;
+      if (trimmed.startsWith('GZLT-TRF-')) {
+        return 'GZ-TRF-${trimmed.substring('GZLT-TRF-'.length)}';
+      }
+      if (trimmed.startsWith('TRF-')) return 'GZ-$trimmed';
       if (!trimmed.contains('-') && trimmed.length >= 6) {
-        return 'GZLT-TRF-$trimmed';
+        return 'GZ-TRF-$trimmed';
       }
       return trimmed;
     }
     if (id.trim().isNotEmpty) {
-      final trimmed = id.trim();
-      if (trimmed.startsWith('GZLT-TRF-')) return trimmed;
-      if (trimmed.startsWith('TRF-')) return 'GZLT-$trimmed';
-      final clean = trimmed.replaceAll('-', '').toUpperCase();
-      if (clean.length >= 7) {
-        return 'GZLT-TRF-${clean.substring(0, 7)}';
+      final trimmed = id.trim().toUpperCase();
+      if (trimmed.startsWith('GZ-TRF-')) return trimmed;
+      if (trimmed.startsWith('GZLT-TRF-')) {
+        return 'GZ-TRF-${trimmed.substring('GZLT-TRF-'.length)}';
       }
-      return 'GZLT-TRF-$trimmed';
+      if (trimmed.startsWith('TRF-')) return 'GZ-$trimmed';
+      final clean = trimmed.replaceAll('-', '');
+      if (clean.length >= 7) {
+        return 'GZ-TRF-${clean.substring(0, 7)}';
+      }
+      return 'GZ-TRF-$trimmed';
     }
-    return 'GZLT-TRF';
+    return 'GZ-TRF';
   }
 
   @override
