@@ -878,6 +878,46 @@ class FoodGroceryRemoteDatasource {
     return Map<String, dynamic>.from(_unwrap(res.data) as Map);
   }
 
+  Future<Map<String, dynamic>> reportOrderIssue({
+    required String orderId,
+    required String issueType,
+    List<Map<String, dynamic>> affectedItems = const [],
+    required String description,
+    List<String> photoUrls = const [],
+  }) async {
+    final res = await _dio.post(
+      ApiConstants.foodGroceryOrderIssues(orderId),
+      data: {
+        'issueType': issueType,
+        'affectedItems': affectedItems,
+        'description': description,
+        if (photoUrls.isNotEmpty) 'photoUrls': photoUrls,
+      },
+    );
+    return Map<String, dynamic>.from(_unwrap(res.data) as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> getOrderIssues(String orderId) async {
+    final res = await _dio.get(ApiConstants.foodGroceryOrderIssues(orderId));
+    final data = _unwrap(res.data) as List<dynamic>;
+    return data.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  Future<String> uploadOrderIssuePhoto({
+    required String orderId,
+    required String filePath,
+  }) async {
+    final formData = FormData.fromMap({
+      'file': await MultipartFile.fromFile(filePath),
+    });
+    final res = await _dio.post(
+      ApiConstants.foodGroceryOrderIssuePhotoUpload(orderId),
+      data: formData,
+    );
+    final data = Map<String, dynamic>.from(_unwrap(res.data) as Map);
+    return data['url']?.toString() ?? '';
+  }
+
   Future<List<Map<String, dynamic>>> getMessages(String orderId) async {
     final res = await _dio.get(ApiConstants.foodGroceryOrderMessages(orderId));
     final data = _unwrap(res.data) as List<dynamic>;
