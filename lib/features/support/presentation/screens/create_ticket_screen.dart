@@ -20,13 +20,23 @@ class CreateTicketScreen extends ConsumerStatefulWidget {
 }
 
 class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
+  late String _selectedServiceType;
   String? _selectedCategory;
+  final _bookingRefController = TextEditingController();
   final _subjectController = TextEditingController();
   final _descriptionController = TextEditingController();
   bool _isSubmitting = false;
 
   @override
+  void initState() {
+    super.initState();
+    _selectedServiceType =
+        widget.rideId != null ? 'CAB_BOOKING' : 'GENERAL';
+  }
+
+  @override
   void dispose() {
+    _bookingRefController.dispose();
     _subjectController.dispose();
     _descriptionController.dispose();
     super.dispose();
@@ -36,6 +46,60 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
       _selectedCategory != null &&
       _subjectController.text.trim().isNotEmpty &&
       _descriptionController.text.trim().isNotEmpty;
+
+  String _referenceLabelForService(String serviceType) {
+    switch (serviceType) {
+      case 'CAB_BOOKING':
+        return 'Ride ID (Optional)';
+      case 'CAR_RENTAL':
+      case 'BIKE_RENTAL':
+        return 'Booking ID (Optional)';
+      case 'QUICK_SERVICE':
+      case 'AIRPORT_TRANSFER':
+        return 'Service ID (Optional)';
+      case 'FOOD_GROCERY':
+        return 'Order ID (Optional)';
+      default:
+        return 'Booking / Order Reference (Optional)';
+    }
+  }
+
+  String _referenceHintForService(String serviceType) {
+    switch (serviceType) {
+      case 'CAB_BOOKING':
+        return 'e.g., GZ-CAB-2DB6AE26';
+      case 'CAR_RENTAL':
+      case 'BIKE_RENTAL':
+        return 'e.g., GZ-BKG-1234ABCD';
+      case 'QUICK_SERVICE':
+        return 'e.g., GZ-QS-1234ABCD';
+      case 'AIRPORT_TRANSFER':
+        return 'e.g., GZ-TRF-1234ABCD';
+      case 'FOOD_GROCERY':
+        return 'e.g., GZ-FG-8A1A4250';
+      default:
+        return 'e.g., Reference ID';
+    }
+  }
+
+  String _summaryHintForService(String serviceType) {
+    switch (serviceType) {
+      case 'CAB_BOOKING':
+        return 'e.g., Driver took a wrong route';
+      case 'CAR_RENTAL':
+        return 'e.g., Issue with car handover or condition';
+      case 'BIKE_RENTAL':
+        return 'e.g., Issue with bike handover or condition';
+      case 'QUICK_SERVICE':
+        return 'e.g., Technician arrived late or service issue';
+      case 'AIRPORT_TRANSFER':
+        return 'e.g., Pickup delay or transfer issue';
+      case 'FOOD_GROCERY':
+        return 'e.g., Missing item or late delivery';
+      default:
+        return 'e.g., App issue or account question';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -116,6 +180,162 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
                   const SizedBox(height: 20),
                 ],
 
+                // Service selector
+                Text('Which service is this about?',
+                    style: AppTextStyles.labelLarge.copyWith(
+                        color: isDark
+                            ? AppColors.textSecondary
+                            : AppColors.textSecondaryLight,
+                        fontSize: 13)),
+                const SizedBox(height: 8),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    const spacing = 10.0;
+                    final itemWidth = (constraints.maxWidth - spacing) / 2;
+                    return Wrap(
+                      spacing: spacing,
+                      runSpacing: spacing,
+                      children: List.generate(_serviceOptions.length, (index) {
+                        final svc = _serviceOptions[index];
+                        final selected = _selectedServiceType == svc.value;
+                        final isLastOdd = index == _serviceOptions.length - 1 &&
+                            _serviceOptions.length.isOdd;
+                        return InkWell(
+                          onTap: widget.rideId != null
+                              ? null
+                              : () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() {
+                                    _selectedServiceType = svc.value;
+                                    final allowed =
+                                        _categoriesForService(svc.value)
+                                            .map((c) => c.value)
+                                            .toSet();
+                                    if (_selectedCategory != null &&
+                                        !allowed.contains(_selectedCategory)) {
+                                      _selectedCategory = null;
+                                    }
+                                  });
+                                },
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            width: isLastOdd ? constraints.maxWidth : itemWidth,
+                            height: 44,
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? AppColors.primaryGold
+                                  : (isDark
+                                      ? AppColors.inputDark
+                                      : AppColors.surfaceLight),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: selected
+                                    ? AppColors.primaryGold
+                                    : (isDark
+                                        ? AppColors.borderDark
+                                        : AppColors.borderLight),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: isLastOdd
+                                  ? MainAxisAlignment.center
+                                  : MainAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  svc.icon,
+                                  size: 18,
+                                  color: selected
+                                      ? AppColors.backgroundDark
+                                      : AppColors.primaryGold,
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    svc.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTextStyles.bodySmall.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: selected
+                                          ? AppColors.backgroundDark
+                                          : (isDark
+                                              ? AppColors.textPrimary
+                                              : AppColors.textPrimaryLight),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                    );
+                  },
+                ),
+                if (widget.rideId == null &&
+                    _selectedServiceType != 'GENERAL') ...[
+                  const SizedBox(height: 16),
+                  Text(_referenceLabelForService(_selectedServiceType),
+                      style: AppTextStyles.labelLarge.copyWith(
+                          color: isDark
+                              ? AppColors.textSecondary
+                              : AppColors.textSecondaryLight,
+                          fontSize: 13)),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _bookingRefController,
+                    maxLength: 100,
+                    textCapitalization: TextCapitalization.characters,
+                    inputFormatters: [
+                      TextInputFormatter.withFunction(
+                        (oldValue, newValue) => newValue.copyWith(
+                          text: newValue.text.toUpperCase(),
+                        ),
+                      ),
+                    ],
+                    style: AppTextStyles.bodyMedium.copyWith(
+                        color: isDark
+                            ? AppColors.textPrimary
+                            : AppColors.textPrimaryLight),
+                    decoration: InputDecoration(
+                      hintText: _referenceHintForService(_selectedServiceType),
+                      hintStyle: AppTextStyles.bodyMedium.copyWith(
+                          color: isDark
+                              ? AppColors.textMuted
+                              : AppColors.textMutedLight),
+                      filled: true,
+                      fillColor: isDark
+                          ? AppColors.inputDark
+                          : AppColors.surfaceLight,
+                      counterText: '',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                            color: isDark
+                                ? AppColors.borderDark
+                                : AppColors.borderLight),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                            color: isDark
+                                ? AppColors.borderDark
+                                : AppColors.borderLight),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide:
+                            const BorderSide(color: AppColors.primaryGold),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 14),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
+
                 // Category selector
                 Text("What's this about?",
                     style: AppTextStyles.labelLarge
@@ -184,10 +404,11 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
                 TextField(
                   controller: _subjectController,
                   maxLength: 200,
+                  textCapitalization: TextCapitalization.sentences,
                   onChanged: (_) => setState(() {}),
                   style: AppTextStyles.bodyMedium.copyWith(color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight),
                   decoration: InputDecoration(
-                    hintText: 'e.g., Driver took a wrong route',
+                    hintText: _summaryHintForService(_selectedServiceType),
                     hintStyle: AppTextStyles.bodyMedium
                         .copyWith(color: isDark ? AppColors.textMuted : AppColors.textMutedLight),
                     filled: true,
@@ -233,6 +454,7 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
                   controller: _descriptionController,
                   maxLength: 2000,
                   maxLines: 5,
+                  textCapitalization: TextCapitalization.sentences,
                   onChanged: (_) => setState(() {}),
                   style: AppTextStyles.bodyMedium.copyWith(color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight),
                   decoration: InputDecoration(
@@ -501,7 +723,11 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
                   style: AppTextStyles.headlineSmall.copyWith(
                       color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight)),
               const SizedBox(height: 16),
-              ..._allCategories.map((cat) => GestureDetector(
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: _categoriesForService(_selectedServiceType).map((cat) => GestureDetector(
                     onTap: () {
                       HapticFeedback.selectionClick();
                       setState(() => _selectedCategory = cat.value);
@@ -555,7 +781,10 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
                         ],
                       ),
                     ),
-                  )),
+                  )).toList(),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -571,6 +800,10 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
 
     final request = CreateTicketRequest(
       rideId: widget.rideId,
+      serviceType: _selectedServiceType,
+      bookingReference: _bookingRefController.text.trim().isNotEmpty
+          ? _bookingRefController.text.trim()
+          : null,
       category: _selectedCategory!,
       subject: _subjectController.text.trim(),
       description: _descriptionController.text.trim(),
@@ -586,9 +819,12 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
       _showSuccessSheet(ticket.id, ticket.shortId);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to submit ticket. Please try again.'),
-          backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+        const SnackBar(
+          content: Text(
+            'Failed to submit ticket. Please try again.',
+            style: TextStyle(color: Colors.white),
+          ),
+          backgroundColor: AppColors.error,
         ),
       );
     }
@@ -640,7 +876,8 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
               ),
               const SizedBox(height: 20),
               SizedBox(
-                width: double.infinity,
+                width: 180,
+                height: 40,
                 child: ElevatedButton(
                   onPressed: () {
                     Navigator.pop(ctx);
@@ -653,12 +890,14 @@ class _CreateTicketScreenState extends ConsumerState<CreateTicketScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryGold,
                     foregroundColor: AppColors.backgroundDark,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(10)),
                   ),
-                  child: Text('View Ticket',
-                      style: AppTextStyles.button),
+                  child: Text(
+                    'View Ticket',
+                    style: AppTextStyles.button.copyWith(fontSize: 14),
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -715,25 +954,161 @@ _CategoryOption _categoryInfo(String category) {
   );
 }
 
+class _ServiceOption {
+  final String value;
+  final String label;
+  final IconData icon;
+  const _ServiceOption({
+    required this.value,
+    required this.label,
+    required this.icon,
+  });
+}
+
+const _serviceOptions = [
+  _ServiceOption(value: 'CAB_BOOKING', label: 'Cab Booking', icon: Icons.local_taxi),
+  _ServiceOption(value: 'CAR_RENTAL', label: 'Car Rental', icon: Icons.directions_car),
+  _ServiceOption(value: 'BIKE_RENTAL', label: 'Bike Rental', icon: Icons.two_wheeler),
+  _ServiceOption(value: 'QUICK_SERVICE', label: 'Quick Services', icon: Icons.home_repair_service),
+  _ServiceOption(value: 'AIRPORT_TRANSFER', label: 'Airport Transfer', icon: Icons.flight_takeoff),
+  _ServiceOption(value: 'FOOD_GROCERY', label: 'Food & Groceries', icon: Icons.shopping_bag),
+  _ServiceOption(value: 'GENERAL', label: 'General / App', icon: Icons.support_agent),
+];
+
+List<_CategoryOption> _categoriesForService(String serviceType) {
+  final Set<String> keys;
+  switch (serviceType) {
+    case 'CAB_BOOKING':
+      keys = {
+        'RIDE_ISSUE',
+        'DRIVER_BEHAVIOR',
+        'LOST_ITEM',
+        'SAFETY_CONCERN',
+        'PAYMENT_ISSUE',
+        'CANCELLATION_REFUND',
+        'OTHER',
+      };
+      break;
+    case 'CAR_RENTAL':
+    case 'BIKE_RENTAL':
+      keys = {
+        'BOOKING_ISSUE',
+        'VEHICLE_ISSUE',
+        'PAYMENT_ISSUE',
+        'CANCELLATION_REFUND',
+        'SAFETY_CONCERN',
+        'LOST_ITEM',
+        'OTHER',
+      };
+      break;
+    case 'QUICK_SERVICE':
+      keys = {
+        'BOOKING_ISSUE',
+        'SERVICE_QUALITY',
+        'DRIVER_BEHAVIOR',
+        'PAYMENT_ISSUE',
+        'CANCELLATION_REFUND',
+        'SAFETY_CONCERN',
+        'OTHER',
+      };
+      break;
+    case 'AIRPORT_TRANSFER':
+      keys = {
+        'BOOKING_ISSUE',
+        'RIDE_ISSUE',
+        'DRIVER_BEHAVIOR',
+        'LOST_ITEM',
+        'PAYMENT_ISSUE',
+        'CANCELLATION_REFUND',
+        'SAFETY_CONCERN',
+        'OTHER',
+      };
+      break;
+    case 'FOOD_GROCERY':
+      keys = {
+        'ORDER_ISSUE',
+        'DELIVERY_ISSUE',
+        'PAYMENT_ISSUE',
+        'CANCELLATION_REFUND',
+        'DRIVER_BEHAVIOR',
+        'OTHER',
+      };
+      break;
+    case 'GENERAL':
+    default:
+      keys = {
+        'APP_BUG',
+        'ACCOUNT_ISSUE',
+        'PAYMENT_ISSUE',
+        'SAFETY_CONCERN',
+        'OTHER',
+      };
+      break;
+  }
+  return _allCategories.where((c) => keys.contains(c.value)).toList();
+}
+
 const _allCategories = [
   _CategoryOption(
     value: 'RIDE_ISSUE',
     label: 'Ride Issue',
-    subtitle: 'Problems with your ride',
+    subtitle: 'Problems with your ride or route',
     icon: Icons.directions_car,
     color: AppColors.info,
   ),
   _CategoryOption(
+    value: 'BOOKING_ISSUE',
+    label: 'Booking Issue',
+    subtitle: 'Schedule, pickup, or booking details',
+    icon: Icons.event_note,
+    color: AppColors.info,
+  ),
+  _CategoryOption(
+    value: 'VEHICLE_ISSUE',
+    label: 'Vehicle Issue',
+    subtitle: 'Condition, cleanliness, or handover issue',
+    icon: Icons.car_repair,
+    color: AppColors.warning,
+  ),
+  _CategoryOption(
+    value: 'SERVICE_QUALITY',
+    label: 'Service Quality',
+    subtitle: 'Work quality or technician issue',
+    icon: Icons.handyman,
+    color: AppColors.primaryGold,
+  ),
+  _CategoryOption(
+    value: 'ORDER_ISSUE',
+    label: 'Order Issue',
+    subtitle: 'Missing, wrong, or damaged order items',
+    icon: Icons.receipt_long,
+    color: AppColors.info,
+  ),
+  _CategoryOption(
+    value: 'DELIVERY_ISSUE',
+    label: 'Delivery Issue',
+    subtitle: 'Late, incomplete, or delivery problem',
+    icon: Icons.delivery_dining,
+    color: AppColors.warning,
+  ),
+  _CategoryOption(
     value: 'PAYMENT_ISSUE',
     label: 'Payment Issue',
-    subtitle: 'Billing or payment problems',
+    subtitle: 'Billing, charges, or GoCoins problem',
     icon: Icons.credit_card,
     color: AppColors.success,
   ),
   _CategoryOption(
+    value: 'CANCELLATION_REFUND',
+    label: 'Cancellation & Refund',
+    subtitle: 'Cancelled booking or pending refund',
+    icon: Icons.currency_exchange,
+    color: AppColors.success,
+  ),
+  _CategoryOption(
     value: 'DRIVER_BEHAVIOR',
-    label: 'Driver Behavior',
-    subtitle: 'Concerns about your driver',
+    label: 'Driver / Partner Behavior',
+    subtitle: 'Concerns about driver, courier, or partner',
     icon: Icons.person_off,
     color: AppColors.warning,
   ),
@@ -747,7 +1122,7 @@ const _allCategories = [
   _CategoryOption(
     value: 'LOST_ITEM',
     label: 'Lost Item',
-    subtitle: 'Left something in the car',
+    subtitle: 'Left something behind',
     icon: Icons.shopping_bag,
     color: Color(0xFFB388FF),
   ),

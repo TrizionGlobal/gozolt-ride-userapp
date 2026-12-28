@@ -288,6 +288,7 @@ class _TransportTile extends StatelessWidget {
                   iconPath!,
                   width: 96,
                   height: 68,
+                  cacheWidth: (96 * MediaQuery.devicePixelRatioOf(context)).round(),
                   fit: BoxFit.contain,
                 )
               else if (iconData != null)
