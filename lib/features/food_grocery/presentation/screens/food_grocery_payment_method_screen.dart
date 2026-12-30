@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -254,9 +255,22 @@ class _FoodGroceryPaymentMethodScreenState
       buttonText = paymentState.isOnline ? 'Pay via Stripe' : 'Pay With Card';
     }
 
-    return Scaffold(
-      backgroundColor:
-          isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop &&
+            !_hasNavigatedToOrderResult &&
+            orderState.isProcessing &&
+            orderState.orderId != null &&
+            orderState.orderData?['checkoutUrl'] != null) {
+          ref.read(foodGroceryOrderProvider.notifier).cancelUnpaidOrder(
+                orderState.orderId!,
+                reason: 'Payment abandoned by user',
+              );
+        }
+      },
+      child: Scaffold(
+        backgroundColor:
+            isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
       body: Column(
         children: [
           const FoodGroceryHeader(
@@ -331,7 +345,7 @@ class _FoodGroceryPaymentMethodScreenState
                   _SectionCard(
                     isDark: isDark,
                     title: 'Redeem GoCoins',
-                    icon: Icons.monetization_on_outlined,
+                    icon: Icons.stars_rounded,
                     child: Row(
                       children: [
                         Expanded(
@@ -339,11 +353,7 @@ class _FoodGroceryPaymentMethodScreenState
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                canRedeemCoins
-                                    ? 'Use $appliedCoinsCount GoCoins (-€${maxPossibleDiscount.toStringAsFixed(2)})'
-                                    : coinBalance > 0
-                                        ? 'Balance: $coinBalance GoCoins (Min $minRedeemCoins to redeem)'
-                                        : 'No GoCoins available to redeem',
+                                'Balance: $coinBalance Coins',
                                 style: AppTextStyles.bodyMedium.copyWith(
                                   fontWeight: FontWeight.w600,
                                   color: isDark
@@ -351,30 +361,51 @@ class _FoodGroceryPaymentMethodScreenState
                                       : AppColors.textPrimaryLight,
                                 ),
                               ),
-                              if (canRedeemCoins) ...[
-                                const SizedBox(height: 2),
+                              const SizedBox(height: 2),
+                              if (!canRedeemCoins && coinBalance > 0)
                                 Text(
-                                  'Available balance: $coinBalance GoCoins',
+                                  'Min $minRedeemCoins coins required to redeem',
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: Colors.orange.shade700,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                )
+                              else if (canRedeemCoins &&
+                                  maxPossibleDiscount > 0)
+                                Text(
+                                  'Save €${maxPossibleDiscount.toStringAsFixed(2)} with $appliedCoinsCount coins',
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: AppColors.primaryGold,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                )
+                              else
+                                Text(
+                                  'No GoCoins available to redeem',
                                   style: AppTextStyles.bodySmall.copyWith(
                                     color: isDark
                                         ? AppColors.textSecondary
                                         : AppColors.textSecondaryLight,
                                   ),
                                 ),
-                              ],
                             ],
                           ),
                         ),
-                        Switch.adaptive(
-                          value: isUsingGoCoins,
-                          activeTrackColor: AppColors.primaryGold,
-                          onChanged: canRedeemCoins
-                              ? (val) {
-                                  ref
-                                      .read(foodGroceryCartProvider.notifier)
-                                      .setDiscount(val ? maxPossibleDiscount : 0.0);
-                                }
-                              : null,
+                        Transform.scale(
+                          scale: 0.8,
+                          child: Switch.adaptive(
+                            value: isUsingGoCoins,
+                            activeTrackColor: AppColors.primaryGold,
+                            onChanged: canRedeemCoins
+                                ? (val) {
+                                    HapticFeedback.selectionClick();
+                                    ref
+                                        .read(foodGroceryCartProvider.notifier)
+                                        .setDiscount(
+                                            val ? maxPossibleDiscount : 0.0);
+                                  }
+                                : null,
+                          ),
                         ),
                       ],
                     ),
@@ -530,9 +561,10 @@ class _FoodGroceryPaymentMethodScreenState
                                 onPressed: () {
                                   ref
                                       .read(foodGroceryOrderProvider.notifier)
-                                      .handlePaymentFailed(
+                                      .cancelUnpaidOrder(
                                         orderState.orderId ?? '',
-                                        'Payment was cancelled. Please retry payment to place your order.',
+                                        reason:
+                                            'Payment was cancelled. Please retry payment to place your order.',
                                       );
                                 },
                                 child: Text(
@@ -637,6 +669,7 @@ class _FoodGroceryPaymentMethodScreenState
                 ),
               ),
             ),
+      ),
     );
   }
 

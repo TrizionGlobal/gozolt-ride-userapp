@@ -91,6 +91,7 @@ import '../../features/food_grocery/presentation/screens/food_grocery_substituti
 import '../../features/food_grocery/presentation/screens/food_grocery_delivery_arrival_screen.dart';
 import '../../features/food_grocery/presentation/screens/food_grocery_order_completed_screen.dart';
 import '../../features/food_grocery/presentation/screens/food_grocery_rating_review_screen.dart';
+import '../../features/food_grocery/presentation/screens/food_grocery_report_issue_screen.dart';
 import '../../features/food_grocery/presentation/screens/food_grocery_delivery_chat_screen.dart';
 import '../../features/food_grocery/presentation/screens/food_grocery_cancellation_success_screen.dart';
 
@@ -2080,6 +2081,26 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
 
+      GoRoute(
+        path: '/food-grocery/report-issue',
+        name: RouteNames.foodGroceryReportIssue,
+        builder: (context, state) {
+          final extra = state.extra is Map<String, dynamic>
+              ? state.extra as Map<String, dynamic>
+              : const <String, dynamic>{};
+          final rawItems = extra['items'] as List<dynamic>? ?? const [];
+          return FoodGroceryReportIssueScreen(
+            orderId: extra['orderId']?.toString() ?? '',
+            displayOrderId: extra['displayOrderId']?.toString(),
+            supplierName: extra['supplierName']?.toString(),
+            supplierImageUrl: extra['supplierImageUrl']?.toString(),
+            items: rawItems
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList(),
+          );
+        },
+      ),
       GoRoute(
         path: '/food-grocery/rating-review',
         name: RouteNames.foodGroceryRatingReview,

@@ -38,7 +38,7 @@ class WelcomeScreen extends ConsumerWidget {
                           Theme.of(context).brightness == Brightness.dark
                               ? AssetPaths.gozoltLogoWithText
                               : AssetPaths.gozoltLogoWithTextLight,
-                          width: 290,
+                          width: 190,
                           fit: BoxFit.contain,
                         ),
 
@@ -128,7 +128,7 @@ class WelcomeScreen extends ConsumerWidget {
                         const SizedBox(height: 4),
 
                         Text(
-                          'v1.0.2',
+                          'v1.0.3',
                           style: AppTextStyles.bodySmall.copyWith(
                             color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.5) ?? Colors.grey,
                             fontSize: 10,

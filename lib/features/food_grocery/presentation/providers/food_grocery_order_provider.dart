@@ -557,6 +557,25 @@ class FoodGroceryOrderNotifier extends StateNotifier<FoodGroceryOrderState> {
     }
   }
 
+  Future<void> cancelUnpaidOrder(String orderId, {String? reason}) async {
+    _onlinePaymentTimer?.cancel();
+    if (orderId.isNotEmpty) {
+      try {
+        final ds = _ref.read(foodGroceryRemoteDatasourceProvider);
+        await ds.cancelOrder(
+          orderId,
+          reason: reason ?? 'Payment was cancelled by user',
+        );
+      } catch (e) {
+        _log('[FoodGroceryOrder] cancelUnpaidOrder error: $e');
+      }
+    }
+    handlePaymentFailed(
+      orderId,
+      reason ?? 'Payment was cancelled. Please retry payment to place your order.',
+    );
+  }
+
   void handlePaymentFailed(String orderId, String? errorMessage) {
     _onlinePaymentTimer?.cancel();
     if (!mounted) return;

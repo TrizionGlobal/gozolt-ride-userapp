@@ -193,6 +193,30 @@ class FoodGroceryOrderCompletedScreen extends ConsumerWidget {
                 const SizedBox(height: 14),
                 _HelpCard(
                   isDark: isDark,
+                  onTap: order.orderId != null && order.orderId!.isNotEmpty
+                      ? () {
+                          final rawItems = (order.orderData?['items']
+                                      as List<dynamic>?)
+                                  ?.whereType<Map>()
+                                  .map((e) => Map<String, dynamic>.from(e))
+                                  .toList() ??
+                              <Map<String, dynamic>>[];
+                          context.pushNamed(
+                            RouteNames.foodGroceryReportIssue,
+                            extra: <String, dynamic>{
+                              'orderId': order.orderId!,
+                              'displayOrderId': orderReference,
+                              'supplierName': supplierName,
+                              'supplierImageUrl':
+                                  order.orderData?['business']?['imageUrl']
+                                          ?.toString() ??
+                                      order.orderData?['businessImageUrl']
+                                          ?.toString(),
+                              'items': rawItems,
+                            },
+                          );
+                        }
+                      : null,
                 ),
               ],
             ),
@@ -471,42 +495,56 @@ class _PaymentSummaryCard extends StatelessWidget {
 class _HelpCard extends StatelessWidget {
   const _HelpCard({
     required this.isDark,
+    this.onTap,
   });
 
   final bool isDark;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.cardDark : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? AppColors.borderDark : AppColors.borderLight,
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.support_agent_rounded,
-            size: 21,
-            color: AppColors.primaryGoldDark,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.cardDark : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isDark ? AppColors.borderDark : AppColors.borderLight,
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Something wrong with your delivery? Open Order Details to contact GOZOLT Support.',
-              style: AppTextStyles.bodySmall.copyWith(
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.report_problem_outlined,
+              size: 21,
+              color: AppColors.primaryGoldDark,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Something wrong with your order items? Tap here to report an issue to the restaurant/store.',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: isDark
+                      ? AppColors.textSecondary
+                      : AppColors.textSecondaryLight,
+                  height: 1.4,
+                ),
+              ),
+            ),
+            if (onTap != null)
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
                 color: isDark
                     ? AppColors.textSecondary
                     : AppColors.textSecondaryLight,
-                height: 1.4,
               ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

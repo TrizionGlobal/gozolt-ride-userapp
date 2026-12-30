@@ -53,6 +53,10 @@ class UserSocketService {
       StreamController<Map<String, dynamic>>.broadcast();
   final _foodGroceryChatController =
       StreamController<Map<String, dynamic>>.broadcast();
+  final _supportTicketReplyController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  final _supportTicketStatusController =
+      StreamController<Map<String, dynamic>>.broadcast();
 
 
   Stream<Map<String, dynamic>> get onBikeRentalStatusChanged =>
@@ -71,6 +75,10 @@ class UserSocketService {
       _foodGrocerySubstitutionController.stream;
   Stream<Map<String, dynamic>> get onFoodGroceryChatMessage =>
       _foodGroceryChatController.stream;
+  Stream<Map<String, dynamic>> get onSupportTicketReply =>
+      _supportTicketReplyController.stream;
+  Stream<Map<String, dynamic>> get onSupportTicketStatus =>
+      _supportTicketStatusController.stream;
 
 
   Stream<Map<String, dynamic>> get onRideAccepted =>
@@ -322,6 +330,20 @@ class UserSocketService {
         _foodGroceryChatController.add(map);
       }
     });
+
+    _socket!.on('support:ticket:reply', (data) {
+      final map = _toMap(data);
+      if (map != null) {
+        _supportTicketReplyController.add(map);
+      }
+    });
+
+    _socket!.on('support:ticket:status', (data) {
+      final map = _toMap(data);
+      if (map != null) {
+        _supportTicketStatusController.add(map);
+      }
+    });
   }
 
   Map<String, dynamic>? _toMap(dynamic data) {
@@ -405,5 +427,7 @@ class UserSocketService {
     _foodGroceryLocationController.close();
     _foodGrocerySubstitutionController.close();
     _foodGroceryChatController.close();
+    _supportTicketReplyController.close();
+    _supportTicketStatusController.close();
   }
 }

@@ -130,7 +130,13 @@ class _QuickServicesListScreenState extends ConsumerState<QuickServicesListScree
                   Row(
                     children: [
                       if (category.iconPath != null)
-                        Image.asset(category.iconPath!, width: 32, height: 32, fit: BoxFit.contain)
+                        Image.asset(
+                          category.iconPath!,
+                          width: 32,
+                          height: 32,
+                          cacheWidth: (32 * MediaQuery.devicePixelRatioOf(sheetContext)).round(),
+                          fit: BoxFit.contain,
+                        )
                       else
                         Icon(category.icon, size: 28, color: isDark ? AppColors.textPrimary : AppColors.textPrimaryLight),
                       const SizedBox(width: 12),
@@ -304,6 +310,7 @@ class _QuickServicesListScreenState extends ConsumerState<QuickServicesListScree
                                   subService.iconPath!, 
                                   width: (category.title == 'Vehicle Mechanic' || category.title == 'Vehicle Wash') ? 60 : 42, 
                                   height: (category.title == 'Vehicle Mechanic' || category.title == 'Vehicle Wash') ? 60 : 42, 
+                                  cacheWidth: (((category.title == 'Vehicle Mechanic' || category.title == 'Vehicle Wash') ? 60 : 42) * MediaQuery.devicePixelRatioOf(sheetContext)).round(),
                                   fit: BoxFit.contain,
                                 )
                               else
@@ -465,6 +472,7 @@ class _ServiceCategoryCard extends StatelessWidget {
               category.iconPath!, 
               width: (category.title == 'Vehicle Mechanic' || category.title == 'Vehicle Wash') ? 75 : 50, 
               height: (category.title == 'Vehicle Mechanic' || category.title == 'Vehicle Wash') ? 60 : 50, 
+              cacheWidth: (((category.title == 'Vehicle Mechanic' || category.title == 'Vehicle Wash') ? 75 : 50) * MediaQuery.devicePixelRatioOf(context)).round(),
               fit: BoxFit.contain
             )
           else

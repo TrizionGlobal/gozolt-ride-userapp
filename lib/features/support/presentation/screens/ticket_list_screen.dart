@@ -79,7 +79,7 @@ class TicketListScreen extends ConsumerWidget {
               SliverToBoxAdapter(
                 child: buildShimmerList(
                   itemBuilder: () => const ShimmerTicketCard(),
-                  count: 3,
+                  count: 8,
                 ),
               )
             else if (ticketState.error != null && ticketState.tickets.isEmpty)
@@ -247,10 +247,60 @@ class _TicketCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
 
+                  // Service & booking reference chips
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryGold.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Text(
+                          ticket.displayServiceType,
+                          style: AppTextStyles.labelSmall.copyWith(
+                            color: isDark
+                                ? AppColors.primaryGold
+                                : AppColors.primaryGoldDark,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ),
+                      if (ticket.bookingReference != null &&
+                          ticket.bookingReference!.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? AppColors.surfaceDark
+                                : AppColors.backgroundLight,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            ticket.bookingReference!,
+                            style: AppTextStyles.labelSmall.copyWith(
+                              color: isDark
+                                  ? AppColors.textSecondary
+                                  : AppColors.textSecondaryLight,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+
                   // Preview text
                   Text(
                     ticket.replies.isNotEmpty
                         ? ticket.replies.last.message
+                            .replaceFirst('[Resolved]', 'Resolved:')
+                            .trim()
                         : ticket.description,
                     style: AppTextStyles.bodySmall
                         .copyWith(color: isDark ? AppColors.textMuted : AppColors.textMutedLight),
@@ -333,9 +383,8 @@ class _StatusBadge extends StatelessWidget {
       case 'IN_PROGRESS':
         return (AppColors.info, 'In Progress');
       case 'RESOLVED':
-        return (AppColors.success, 'Resolved');
       case 'CLOSED':
-        return (AppColors.textMuted, 'Closed');
+        return (AppColors.success, 'Resolved');
       default:
         return (AppColors.textMuted, status);
     }
@@ -353,8 +402,20 @@ _CategoryStyle _categoryStyle(String category) {
   switch (category) {
     case 'RIDE_ISSUE':
       return _CategoryStyle(Icons.directions_car, AppColors.info);
+    case 'BOOKING_ISSUE':
+      return _CategoryStyle(Icons.event_note, AppColors.info);
+    case 'VEHICLE_ISSUE':
+      return _CategoryStyle(Icons.car_repair, AppColors.warning);
+    case 'SERVICE_QUALITY':
+      return _CategoryStyle(Icons.handyman, AppColors.primaryGold);
+    case 'ORDER_ISSUE':
+      return _CategoryStyle(Icons.receipt_long, AppColors.info);
+    case 'DELIVERY_ISSUE':
+      return _CategoryStyle(Icons.delivery_dining, AppColors.warning);
     case 'PAYMENT_ISSUE':
       return _CategoryStyle(Icons.credit_card, AppColors.success);
+    case 'CANCELLATION_REFUND':
+      return _CategoryStyle(Icons.currency_exchange, AppColors.success);
     case 'DRIVER_BEHAVIOR':
       return _CategoryStyle(Icons.person_off, AppColors.warning);
     case 'SAFETY_CONCERN':

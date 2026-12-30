@@ -100,61 +100,55 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       children: [
+        // ── Fixed Header ───────────────────────
+        Container(
+          width: double.infinity,
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFD4A843), Color(0xFFF5C518)],
+            ),
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => context.pop(),
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.backgroundDark.withOpacity(0.15),
+                      ),
+                      child: const Icon(Icons.arrow_back,
+                          color: AppColors.backgroundDark, size: 20),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Ticket #${ticket.shortId}',
+                      style: AppTextStyles.headlineSmall.copyWith(
+                        color: AppColors.backgroundDark,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
         Expanded(
           child: CustomScrollView(
             controller: _scrollController,
             physics: const BouncingScrollPhysics(),
             slivers: [
-              // ── Header ─────────────────────────────
-              SliverToBoxAdapter(
-                child: Container(
-                  width: double.infinity,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xFFD4A843), Color(0xFFF5C518)],
-                    ),
-                    borderRadius:
-                        BorderRadius.vertical(bottom: Radius.circular(24)),
-                  ),
-                  child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-                      child: Row(
-                        children: [
-                          GestureDetector(
-                            onTap: () => context.pop(),
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.backgroundDark
-                                    .withOpacity(0.15),
-                              ),
-                              child: const Icon(Icons.arrow_back,
-                                  color: AppColors.backgroundDark, size: 20),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'Ticket #${ticket.shortId}',
-                              style: AppTextStyles.headlineSmall.copyWith(
-                                color: AppColors.backgroundDark,
-                              ),
-                            ),
-                          ),
-                          _statusBadge(ticket.status),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
               // ── Ticket Info Card ───────────────────
               SliverToBoxAdapter(
                 child: Padding(
@@ -271,7 +265,47 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
         ),
 
         // ── Reply Input (only if ticket can accept replies) ──
-        if (ticket.canReply) _replyInput(context),
+        if (ticket.canReply)
+          _replyInput(context)
+        else
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
+              border: Border(
+                top: BorderSide(
+                  color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                  width: 0.5,
+                ),
+              ),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.check_circle_outline,
+                    size: 16,
+                    color: AppColors.success,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'This ticket has been resolved by support.',
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: isDark
+                            ? AppColors.textSecondary
+                            : AppColors.textSecondaryLight,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -300,7 +334,7 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Category
+          // Category + Status
           Row(
             children: [
               Container(
@@ -313,9 +347,58 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
                 child: Icon(cat.icon, color: cat.color, size: 14),
               ),
               const SizedBox(width: 8),
-              Text(ticket.displayCategory,
-                  style: AppTextStyles.bodySmall
-                      .copyWith(color: cat.color, fontWeight: FontWeight.w600)),
+              Expanded(
+                child: Text(ticket.displayCategory,
+                    style: AppTextStyles.bodySmall
+                        .copyWith(color: cat.color, fontWeight: FontWeight.w600)),
+              ),
+              _statusBadge(ticket.status),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryGold.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Text(
+                  ticket.displayServiceType,
+                  style: AppTextStyles.labelSmall.copyWith(
+                    color: isDark
+                        ? AppColors.primaryGold
+                        : AppColors.primaryGoldDark,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 10,
+                  ),
+                ),
+              ),
+              if (ticket.bookingReference != null &&
+                  ticket.bookingReference!.isNotEmpty)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? AppColors.surfaceDark
+                        : AppColors.backgroundLight,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text(
+                    ticket.bookingReference!,
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: isDark
+                          ? AppColors.textSecondary
+                          : AppColors.textSecondaryLight,
+                      fontSize: 10,
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 10),
@@ -444,6 +527,69 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    if (!isUser && message.startsWith('[Resolved]')) {
+      final resolutionNote = message.replaceFirst('[Resolved]', '').trim();
+      return Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.success.withOpacity(isDark ? 0.14 : 0.08),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: AppColors.success.withOpacity(0.35),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: AppColors.success,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Ticket Resolved',
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: AppColors.success,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    _formatTime(timestamp),
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: isDark
+                          ? AppColors.textMuted
+                          : AppColors.textMutedLight,
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+              ),
+              if (resolutionNote.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  resolutionNote,
+                  style: AppTextStyles.bodyMedium.copyWith(
+                    color: isDark
+                        ? AppColors.textPrimary
+                        : AppColors.textPrimaryLight,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Column(
@@ -569,17 +715,11 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
   Widget _replyInput(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-        border: Border(
-          top: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight, width: 0.5),
-        ),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
-          child: Row(
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 10, 10),
+        child: Row(
             children: [
               Expanded(
                 child: TextField(
@@ -624,8 +764,7 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   void _sendReply() {
@@ -641,27 +780,23 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
 
   // ── Status Badge ───────────────────────────────────────
   Widget _statusBadge(String status) {
-    final (_, Color textColor, String label) =
-        _statusColors(status);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final (Color baseColor, _, String label) = _statusColors(status);
+    final textColor =
+        (status == 'OPEN' && !isDark) ? AppColors.primaryGoldDark : baseColor;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.backgroundDark,
-        borderRadius: BorderRadius.circular(8),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
+        color: baseColor.withOpacity(isDark ? 0.12 : 0.08),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: baseColor.withOpacity(0.2)),
       ),
       child: Text(
         label,
         style: AppTextStyles.labelSmall.copyWith(
           color: textColor,
-          fontWeight: FontWeight.w800,
-          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          fontSize: 9,
         ),
       ),
     );
@@ -674,9 +809,8 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
       case 'IN_PROGRESS':
         return (AppColors.info, AppColors.info, 'In Progress');
       case 'RESOLVED':
-        return (AppColors.success, AppColors.success, 'Resolved');
       case 'CLOSED':
-        return (AppColors.textMuted, AppColors.textMuted, 'Closed');
+        return (AppColors.success, AppColors.success, 'Resolved');
       default:
         return (AppColors.textMuted, AppColors.textMuted, status);
     }
@@ -727,8 +861,20 @@ _CatStyle _categoryStyle(String category) {
   switch (category) {
     case 'RIDE_ISSUE':
       return _CatStyle(Icons.directions_car, AppColors.info);
+    case 'BOOKING_ISSUE':
+      return _CatStyle(Icons.event_note, AppColors.info);
+    case 'VEHICLE_ISSUE':
+      return _CatStyle(Icons.car_repair, AppColors.warning);
+    case 'SERVICE_QUALITY':
+      return _CatStyle(Icons.handyman, AppColors.primaryGold);
+    case 'ORDER_ISSUE':
+      return _CatStyle(Icons.receipt_long, AppColors.info);
+    case 'DELIVERY_ISSUE':
+      return _CatStyle(Icons.delivery_dining, AppColors.warning);
     case 'PAYMENT_ISSUE':
       return _CatStyle(Icons.credit_card, AppColors.success);
+    case 'CANCELLATION_REFUND':
+      return _CatStyle(Icons.currency_exchange, AppColors.success);
     case 'DRIVER_BEHAVIOR':
       return _CatStyle(Icons.person_off, AppColors.warning);
     case 'SAFETY_CONCERN':

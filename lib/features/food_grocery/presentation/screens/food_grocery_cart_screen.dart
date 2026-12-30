@@ -14,8 +14,6 @@ import '../../data/models/food_grocery_cart.dart';
 import '../providers/food_grocery_cart_provider.dart';
 import '../widgets/food_grocery_header.dart';
 import '../widgets/smart_product_image.dart';
-import '../../../rewards/presentation/providers/rewards_providers.dart';
-import '../../../ride/presentation/providers/ride_providers.dart';
 
 class FoodGroceryCartScreen extends ConsumerStatefulWidget {
   const FoodGroceryCartScreen({super.key});
@@ -26,8 +24,6 @@ class FoodGroceryCartScreen extends ConsumerStatefulWidget {
 }
 
 class _FoodGroceryCartScreenState extends ConsumerState<FoodGroceryCartScreen> {
-  bool _useGoCoins = false;
-
   @override
   void initState() {
     super.initState();
@@ -129,9 +125,7 @@ class _FoodGroceryCartScreenState extends ConsumerState<FoodGroceryCartScreen> {
     );
   }
 
-  void _continueToDelivery({
-    required double goCoinsDiscount,
-  }) {
+  void _continueToDelivery() {
     final cart = ref.read(
       foodGroceryCartProvider,
     );
@@ -155,7 +149,7 @@ class _FoodGroceryCartScreenState extends ConsumerState<FoodGroceryCartScreen> {
     ref.read(foodGroceryCartProvider.notifier).updateCharges(
           deliveryFee: cart.deliveryFee,
           serviceFee: cart.serviceFee,
-          discount: goCoinsDiscount,
+          discount: 0.0,
           distanceKm: cart.distanceKm,
         );
 
@@ -171,29 +165,6 @@ class _FoodGroceryCartScreenState extends ConsumerState<FoodGroceryCartScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final cart = ref.watch(foodGroceryCartProvider);
-
-    // GoCoins logic (standardized with Car Rental, Bike Rental, Airport Transfer)
-    final rewardSummary = ref.watch(rewardSummaryProvider).value;
-    final int balance = (rewardSummary?.currentPoints.toInt() ?? 0) > 0
-        ? rewardSummary!.currentPoints.toInt()
-        : (ref.watch(userRewardsPointsProvider).value ?? 0);
-
-    final double coinValueInEur = rewardSummary?.coinValueInEur ?? 0.01;
-
-    final double totalBeforeDiscount =
-        cart.subtotal + cart.deliveryFee + cart.vat;
-    final double maxEurValue = balance * coinValueInEur;
-    final double appliedEurValue =
-        maxEurValue > totalBeforeDiscount ? totalBeforeDiscount : maxEurValue;
-    final int coinsUsed =
-        coinValueInEur > 0 ? (appliedEurValue / coinValueInEur).ceil() : 0;
-
-    final int minRedeemCoins =
-        ref.watch(rewardRulesProvider).value?.redemption.minimumPoints ?? 200;
-    final bool canRedeem = balance >= minRedeemCoins && balance > 0;
-
-    final double goCoinsDiscount =
-        (_useGoCoins && canRedeem) ? appliedEurValue : 0.0;
 
     return Scaffold(
       backgroundColor:
@@ -252,36 +223,10 @@ class _FoodGroceryCartScreenState extends ConsumerState<FoodGroceryCartScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      _GoCoinsCard(
-                        isDark: isDark,
-                        balance: balance,
-                        coinsUsed: coinsUsed,
-                        appliedEurValue: appliedEurValue,
-                        minRedeemCoins: minRedeemCoins,
-                        canRedeem: canRedeem,
-                        useGoCoins: _useGoCoins,
-                        onChanged: canRedeem
-                            ? (value) {
-                                setState(() {
-                                  _useGoCoins = value;
-                                });
-                              }
-                            : null,
-                      ),
-                      const SizedBox(height: 12),
                       _PriceSummaryCard(
                         isDark: isDark,
                         cart: cart,
-                        goCoinsDiscount: goCoinsDiscount,
                       ),
-                      if (cart.items.any(
-                        (item) => item.isEstimatedWeight,
-                      )) ...[
-                        const SizedBox(height: 12),
-                        _EstimatedWeightNotice(
-                          isDark: isDark,
-                        ),
-                      ],
                       if (cart.items.any(
                         (item) => item.isEstimatedWeight,
                       )) ...[
@@ -318,11 +263,7 @@ class _FoodGroceryCartScreenState extends ConsumerState<FoodGroceryCartScreen> {
                 child: SizedBox(
                   height: 50,
                   child: ElevatedButton(
-                    onPressed: () {
-                      _continueToDelivery(
-                        goCoinsDiscount: goCoinsDiscount,
-                      );
-                    },
+                    onPressed: _continueToDelivery,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primaryGold,
                       foregroundColor: AppColors.backgroundDark,
@@ -714,134 +655,14 @@ class _QuantityButton extends StatelessWidget {
   }
 }
 
-class _GoCoinsCard extends StatelessWidget {
-  const _GoCoinsCard({
-    required this.isDark,
-    required this.balance,
-    required this.coinsUsed,
-    required this.appliedEurValue,
-    required this.minRedeemCoins,
-    required this.canRedeem,
-    required this.useGoCoins,
-    required this.onChanged,
-  });
-
-  final bool isDark;
-  final int balance;
-  final int coinsUsed;
-  final double appliedEurValue;
-  final int minRedeemCoins;
-  final bool canRedeem;
-  final bool useGoCoins;
-  final ValueChanged<bool>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final isSelected = useGoCoins && canRedeem;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isSelected
-              ? AppColors.primaryGold
-              : (isDark ? AppColors.borderDark : AppColors.borderLight),
-          width: isSelected ? 1.5 : 0.5,
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.primaryGold.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Image.asset(
-              AssetPaths.iconGoCoin,
-              width: 32,
-              height: 32,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Redeem GoCoins',
-                  style: AppTextStyles.titleMedium.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: isDark
-                        ? AppColors.textPrimary
-                        : AppColors.textPrimaryLight,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  'Balance: $balance Coins',
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: isDark
-                        ? AppColors.textSecondary
-                        : AppColors.textSecondaryLight,
-                  ),
-                ),
-                if (!canRedeem && balance > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      'Min $minRedeemCoins coins required to redeem',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: Colors.orange.shade700,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  )
-                else if (appliedEurValue > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      'Save €${appliedEurValue.toStringAsFixed(2)} with $coinsUsed coins',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: AppColors.primaryGold,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Transform.scale(
-            scale: 0.9,
-            child: Switch.adaptive(
-              value: isSelected,
-              activeTrackColor: AppColors.primaryGold,
-              inactiveTrackColor:
-                  Theme.of(context).dividerTheme.color ?? AppColors.borderDark,
-              onChanged: onChanged,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _PriceSummaryCard extends StatelessWidget {
   const _PriceSummaryCard({
     required this.isDark,
     required this.cart,
-    required this.goCoinsDiscount,
   });
 
   final bool isDark;
   final FoodGroceryCartState cart;
-  final double goCoinsDiscount;
 
   @override
   Widget build(BuildContext context) {
@@ -887,15 +708,6 @@ class _PriceSummaryCard extends StatelessWidget {
             label: 'VAT (10% Platform)',
             value: '€${cart.vat.toStringAsFixed(2)}',
           ),
-          if (goCoinsDiscount > 0) ...[
-            const SizedBox(height: 9),
-            _PriceRow(
-              isDark: isDark,
-              label: 'GoCoins Discount',
-              value: '-€${goCoinsDiscount.toStringAsFixed(2)}',
-              valueColor: AppColors.primaryGold,
-            ),
-          ],
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 13),
             child: Divider(
@@ -907,7 +719,7 @@ class _PriceSummaryCard extends StatelessWidget {
             isDark: isDark,
             label: 'Total',
             value:
-                '€${(cart.subtotal + cart.deliveryFee + cart.vat - goCoinsDiscount).clamp(0, double.infinity).toStringAsFixed(2)}',
+                '€${(cart.subtotal + cart.deliveryFee + cart.vat).toStringAsFixed(2)}',
             isTotal: true,
           ),
         ],

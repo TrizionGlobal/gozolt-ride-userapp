@@ -34,6 +34,12 @@ final foodGroceryOrderDetailsProvider = FutureProvider.autoDispose
   return datasource.getOrderDetails(orderId);
 });
 
+final foodGroceryOrderIssuesProvider = FutureProvider.autoDispose
+    .family<List<Map<String, dynamic>>, String>((ref, orderId) async {
+  final datasource = ref.read(foodGroceryRemoteDatasourceProvider);
+  return datasource.getOrderIssues(orderId);
+});
+
 class FoodGroceryHistoryDetailsScreen extends ConsumerStatefulWidget {
   final String orderId;
 
@@ -90,6 +96,55 @@ class _FoodGroceryHistoryDetailsScreenState
     if (rated == true && mounted) {
       ref.invalidate(foodGroceryOrderDetailsProvider(widget.orderId));
       ref.invalidate(foodGroceryHistoryProvider);
+    }
+  }
+
+  Future<void> _openReportIssue(Map<String, dynamic> order) async {
+    final business = order['business'] as Map<String, dynamic>?;
+    final storeName = business?['name']?.toString() ??
+        order['businessName']?.toString() ??
+        'Gozolt Partner';
+    final refCode = order['formattedBookingId']?.toString() ??
+        order['orderReference']?.toString() ??
+        '';
+    final rawItems = (order['items'] as List<dynamic>?)
+            ?.whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList() ??
+        <Map<String, dynamic>>[];
+
+    final reported = await context.pushNamed<bool>(
+      RouteNames.foodGroceryReportIssue,
+      extra: <String, dynamic>{
+        'orderId': widget.orderId,
+        'displayOrderId': refCode.isNotEmpty ? refCode : widget.orderId,
+        'supplierName': storeName,
+        'supplierImageUrl': business?['imageUrl']?.toString() ??
+            order['businessImageUrl']?.toString(),
+        'items': rawItems,
+      },
+    );
+    if (reported == true && mounted) {
+      ref.invalidate(foodGroceryOrderIssuesProvider(widget.orderId));
+    }
+  }
+
+  String _formatIssueType(String type) {
+    switch (type.toUpperCase()) {
+      case 'MISSING_ITEM':
+        return 'Missing Item';
+      case 'WRONG_ITEM':
+        return 'Wrong Item';
+      case 'DAMAGED_OR_SPILLED':
+        return 'Damaged / Spilled';
+      case 'POOR_QUALITY':
+        return 'Poor Quality';
+      case 'COLD_OR_EXPIRED':
+        return 'Cold / Expired';
+      case 'PACKAGING_ISSUE':
+        return 'Packaging Issue';
+      default:
+        return 'Other Issue';
     }
   }
 
@@ -1109,26 +1164,171 @@ class _FoodGroceryHistoryDetailsScreenState
                 ),
               ),
             ),
-          ] else if (isCompleted && !isRated) ...[
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton.icon(
-                onPressed: () => _openRatingModal(order),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryGold,
-                  foregroundColor: AppColors.backgroundDark,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+          ] else if (isCompleted) ...[
+            if (!isRated) ...[
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton.icon(
+                  onPressed: () => _openRatingModal(order),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryGold,
+                    foregroundColor: AppColors.backgroundDark,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.star_outline_rounded),
+                  label: const Text(
+                    'Rate Order',
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
-                icon: const Icon(Icons.star_outline_rounded),
-                label: const Text(
-                  'Rate Order',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
               ),
+            ],
+            Consumer(
+              builder: (context, ref, _) {
+                final issuesAsync =
+                    ref.watch(foodGroceryOrderIssuesProvider(widget.orderId));
+                return issuesAsync.maybeWhen(
+                  data: (issues) {
+                    if (issues.isEmpty) {
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: OutlinedButton.icon(
+                            onPressed: () => _openReportIssue(order),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.error,
+                              side: BorderSide(
+                                color: AppColors.error.withValues(alpha: 0.6),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            icon: const Icon(Icons.report_problem_outlined),
+                            label: const Text(
+                              'Report an Issue',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: _sectionCard(
+                        isDark: isDark,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.report_problem_outlined,
+                                  color: AppColors.primaryGold,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Reported Issue',
+                                  style: AppTextStyles.titleSmall.copyWith(
+                                    color: isDark
+                                        ? AppColors.textPrimary
+                                        : AppColors.textPrimaryLight,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            ...issues.map((iss) {
+                              final issueType = _formatIssueType(
+                                  iss['issueType']?.toString() ?? 'OTHER');
+                              final desc =
+                                  iss['description']?.toString() ?? '';
+                              final affected = (iss['affectedItems']
+                                          as List<dynamic>?)
+                                      ?.whereType<Map>()
+                                      .map((it) =>
+                                          '${it['quantity'] ?? 1}x ${it['productName'] ?? ''}')
+                                      .join(', ') ??
+                                  '';
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      issueType,
+                                      style: AppTextStyles.labelSmall.copyWith(
+                                        color: AppColors.primaryGold,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    if (affected.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Items: $affected',
+                                        style: AppTextStyles.bodySmall.copyWith(
+                                          color: isDark
+                                              ? AppColors.textSecondary
+                                              : AppColors.textSecondaryLight,
+                                        ),
+                                      ),
+                                    ],
+                                    if (desc.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        desc,
+                                        style: AppTextStyles.bodySmall.copyWith(
+                                          color: isDark
+                                              ? AppColors.textPrimary
+                                              : AppColors.textPrimaryLight,
+                                        ),
+                                      ),
+                                    ],
+                                    if (iss['photoUrls'] is List &&
+                                        (iss['photoUrls'] as List).isNotEmpty) ...[
+                                      const SizedBox(height: 6),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: (iss['photoUrls'] as List)
+                                            .where((u) =>
+                                                u != null &&
+                                                u.toString().isNotEmpty)
+                                            .map(
+                                              (u) => ClipRRect(
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                                child: Image.network(
+                                                  u.toString(),
+                                                  width: 52,
+                                                  height: 52,
+                                                  fit: BoxFit.cover,
+                                                ),
+                                              ),
+                                            )
+                                            .toList(),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                  orElse: () => const SizedBox.shrink(),
+                );
+              },
             ),
           ],
         ],

@@ -151,6 +151,9 @@ abstract final class ApiConstants {
   static String foodGroceryConfirmReceived(String id) => '/food-grocery/orders/$id/confirm-received';
   static String foodGroceryCancelOrder(String id) => '/food-grocery/orders/$id/cancel';
   static String foodGroceryRateOrder(String id) => '/food-grocery/orders/$id/rate';
+  static String foodGroceryOrderIssues(String id) => '/food-grocery/orders/$id/issues';
+  static String foodGroceryOrderIssuePhotoUpload(String id) =>
+      '/food-grocery/orders/$id/issues/upload-photo';
   static String foodGroceryOrderMessages(String id) => '/food-grocery/orders/$id/messages';
   static String foodGrocerySupplierAccept(String id) => '/food-grocery/supplier/orders/$id/accept';
 
